@@ -92,7 +92,7 @@ def is_running_on_cloud() -> bool:
         return True
     return False
 
-APP_VERSION = "v1.0.15"
+APP_VERSION = "v1.0.16"
 ADMIN_EMAILS = ["bigporpoise@gmail.com"]
 
 def load_coach_roster(admin_uid, token):
@@ -724,12 +724,19 @@ def generate_html_report(df_summary, fig, start_time, file_name, metrics):
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FIT 檔與乳酸協同分析報告 - {safe_file_name}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@300;400;600;700&display=swap');
+        * {{
+            box-sizing: border-box;
+            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+            scrollbar-width: thin;
+        }}
         body {{
             background-color: #0d1117;
             color: #c9d1d9;
-            font-family: 'Outfit', 'Inter', sans-serif;
+            font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
             margin: 0;
             padding: 40px 20px;
         }}
@@ -739,16 +746,20 @@ def generate_html_report(df_summary, fig, start_time, file_name, metrics):
         }}
         .header {{
             background: linear-gradient(90deg, #00e676, #00b0ff);
+            background-clip: text;
             -webkit-background-clip: text;
+            color: transparent;
             -webkit-text-fill-color: transparent;
             font-size: 2.5rem;
             font-weight: 700;
             margin-bottom: 5px;
+            text-wrap: balance;
         }}
         .subtitle {{
             color: #8b949e;
             font-size: 1.1rem;
             margin-bottom: 30px;
+            text-wrap: pretty;
         }}
         .metadata-bar {{
             background: rgba(255, 255, 255, 0.03);
@@ -781,6 +792,7 @@ def generate_html_report(df_summary, fig, start_time, file_name, metrics):
             font-weight: 600;
             text-transform: uppercase;
             margin-bottom: 8px;
+            text-wrap: balance;
         }}
         .kpi-value {{
             font-size: 1.6rem;
@@ -793,6 +805,7 @@ def generate_html_report(df_summary, fig, start_time, file_name, metrics):
             margin-bottom: 20px;
             border-left: 4px solid #00e676;
             padding-left: 15px;
+            text-wrap: balance;
         }}
         .summary-table {{
             width: 100%;
@@ -926,29 +939,29 @@ st.markdown("""
     if (window.__stChunkHealerActive) return;
     window.__stChunkHealerActive = true;
     function checkChunkError() {
-        var text = (document.body && document.body.innerText) || '';
-        if (text.indexOf('Failed to fetch dynamically imported module') !== -1 ||
-            text.indexOf('Importing a module script failed') !== -1 ||
-            text.indexOf('error loading dynamically imported module') !== -1) {
-            var now = Date.now();
-            var last = parseInt(sessionStorage.getItem('st_chunk_heal_ts') || '0', 10);
+        const text = document.body?.innerText || '';
+        if (text.includes('Failed to fetch dynamically imported module') ||
+            text.includes('Importing a module script failed') ||
+            text.includes('error loading dynamically imported module')) {
+            const now = Date.now();
+            const last = parseInt(sessionStorage.getItem('st_chunk_heal_ts') || '0', 10);
             if (now - last > 15000) {
                 sessionStorage.setItem('st_chunk_heal_ts', String(now));
                 console.warn('[ChunkHealer] 偵測到過期前端模組快取，執行重載...');
-                var url = new URL(window.location.href);
+                const url = new URL(window.location.href);
                 url.searchParams.set('_reload', String(now));
                 window.location.replace(url.toString());
             }
         }
     }
     window.addEventListener('unhandledrejection', function(e) {
-        var msg = String((e && e.reason && (e.reason.message || e.reason)) || '');
-        if (msg.indexOf('Failed to fetch dynamically imported module') !== -1 ||
-            msg.indexOf('Importing a module script failed') !== -1) {
+        const msg = String(e?.reason?.message || e?.reason || '');
+        if (msg.includes('Failed to fetch dynamically imported module') ||
+            msg.includes('Importing a module script failed')) {
             checkChunkError();
         }
     });
-    var obs = new MutationObserver(checkChunkError);
+    const obs = new MutationObserver(checkChunkError);
     if (document.body) {
         obs.observe(document.body, { childList: true, subtree: true });
     }
@@ -956,31 +969,37 @@ st.markdown("""
 })()"/>
 """, unsafe_allow_html=True)
 
-# 注入高級感 CSS 樣式
+# 注入高級感 CSS 樣式 (依據 Modern Web Guidance 規範更新標準屬性與文字平衡)
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@300;400;600;700&display=swap');
 
-/* 全域字體與背景 */
+/* 全域字體、滾動條與平滑渲染 */
 html, body, [class*="css"] {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Outfit', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    scrollbar-width: thin;
 }
 
-/* 漸層標題 */
+/* 漸層標題 (現代標準 background-clip 與 text-wrap: balance) */
 .title-container {
     background: linear-gradient(90deg, #00e676, #00b0ff);
+    background-clip: text;
     -webkit-background-clip: text;
+    color: transparent;
     -webkit-text-fill-color: transparent;
     font-weight: 700;
     font-size: 2.5rem;
     margin-bottom: 0.2rem;
     letter-spacing: -0.05rem;
+    text-wrap: balance;
 }
 
 .subtitle-text {
     font-size: 1.05rem;
     color: #8b949e;
     margin-bottom: 1.8rem;
+    text-wrap: pretty;
 }
 
 /* 玻璃擬態卡片 */

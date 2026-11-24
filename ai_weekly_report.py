@@ -367,7 +367,13 @@ def render_modern_html_report(report_data):
             --text-secondary: #94a3b8;
             --text-muted: #64748b;
         }}
-        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+        * {{
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+            scrollbar-width: thin;
+        }}
         body {{
             background-color: var(--bg-base);
             color: var(--text-primary);
@@ -436,10 +442,12 @@ def render_modern_html_report(report_data):
             color: #ffffff;
             letter-spacing: -0.5px;
             margin-bottom: 8px;
+            text-wrap: balance;
         }}
         .subtitle {{
             color: var(--text-secondary);
             font-size: 0.95rem;
+            text-wrap: pretty;
         }}
         .summary-banner {{
             margin-top: 18px;
@@ -451,6 +459,7 @@ def render_modern_html_report(report_data):
             color: #e2e8f0;
             font-weight: 500;
             line-height: 1.6;
+            text-wrap: pretty;
         }}
 
         /* Hero KPIs */
@@ -480,6 +489,7 @@ def render_modern_html_report(report_data):
             color: var(--text-muted);
             margin-bottom: 6px;
             font-weight: 600;
+            text-wrap: balance;
         }}
         .kpi-value {{
             font-size: 1.9rem;
@@ -522,6 +532,7 @@ def render_modern_html_report(report_data):
             font-weight: 800;
             color: #ffffff;
             margin-bottom: 6px;
+            text-wrap: balance;
         }}
         .rx-meta-row {{
             display: flex;

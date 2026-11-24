@@ -554,6 +554,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+            scrollbar-width: thin;
         }}
 
         body {{
@@ -594,7 +596,9 @@ def build_integrated_html(raw_data_dict, theme='dark'):
         .logo-icon {{
             font-size: 2.2rem;
             background: linear-gradient(135deg, var(--color-lactate), var(--color-power));
+            background-clip: text;
             -webkit-background-clip: text;
+            color: transparent;
             -webkit-text-fill-color: transparent;
             filter: drop-shadow(0 0 10px rgba(0, 230, 118, 0.3));
         }}
@@ -603,15 +607,19 @@ def build_integrated_html(raw_data_dict, theme='dark'):
             font-size: 2.5rem;
             font-weight: 800;
             background: linear-gradient(135deg, #ffffff 30%, #cbd5e1 100%);
+            background-clip: text;
             -webkit-background-clip: text;
+            color: transparent;
             -webkit-text-fill-color: transparent;
             letter-spacing: -0.5px;
+            text-wrap: balance;
         }}
 
         .subtitle {{
             font-size: 1.1rem;
             color: var(--text-secondary);
             font-weight: 400;
+            text-wrap: pretty;
         }}
 
         /* KPI Grid */
