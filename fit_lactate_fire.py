@@ -8,6 +8,7 @@ import hmac
 import hashlib
 import threading
 from datetime import datetime, date, timedelta
+import mylactate_theme as ml_theme
 
 @st.cache_resource
 def _get_server_ram_store() -> dict:
@@ -705,9 +706,11 @@ except ImportError:
     sys.path.append(os.path.join(os.path.dirname(__file__), "LactateReport"))
     import integrate_reports
 
-def generate_html_report(df_summary, fig, start_time, file_name, metrics):
+def generate_html_report(df_summary, fig, start_time, file_name, metrics, theme="light"):
     safe_file_name = html.escape(str(file_name))
     plotly_html = fig.to_html(full_html=False, include_plotlyjs='cdn', config={'responsive': True})
+    t = ml_theme.get_tokens(theme)
+    cp = ml_theme.get_chart_palette(theme)
     
     # Render summary table as HTML
     table_html = df_summary.to_html(index=False, classes="summary-table")
@@ -719,173 +722,199 @@ def generate_html_report(df_summary, fig, start_time, file_name, metrics):
     core_str = f"{metrics['max_core']:.2f} °C" if metrics['max_core'] is not None else "未偵測"
     
     html_content = f"""<!DOCTYPE html>
-<html>
+<html lang="zh-Hant">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FIT 檔與乳酸協同分析報告 - {safe_file_name}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;600;700;800&family=Geist:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         * {{
             box-sizing: border-box;
-            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+            scrollbar-color: {t['border_strong']} transparent;
             scrollbar-width: thin;
         }}
         body {{
-            background-color: #0d1117;
-            color: #c9d1d9;
-            font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+            background-color: {t['canvas']};
+            color: {t['ink_primary']};
+            font-family: {cp['font_family']};
             margin: 0;
             padding: 40px 20px;
+            line-height: 1.6;
         }}
         .container {{
             max-width: 1200px;
             margin: 0 auto;
         }}
+        .accent-rule {{
+            height: 4px;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, {t['navy']} 0%, {t['navy']} 72%, {t['accent']} 72%, {t['accent']} 100%);
+            margin-bottom: 18px;
+        }}
         .header {{
-            background: linear-gradient(90deg, #00e676, #00b0ff);
-            background-clip: text;
-            -webkit-background-clip: text;
-            color: transparent;
-            -webkit-text-fill-color: transparent;
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 5px;
+            color: {t['ink_primary']};
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            margin-bottom: 6px;
             text-wrap: balance;
         }}
         .subtitle {{
-            color: #8b949e;
-            font-size: 1.1rem;
-            margin-bottom: 30px;
+            color: {t['ink_secondary']};
+            font-size: 1rem;
+            margin-bottom: 24px;
             text-wrap: pretty;
         }}
         .metadata-bar {{
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            padding: 12px 20px;
-            font-size: 0.95rem;
-            margin-bottom: 30px;
-            color: #8b949e;
+            background: {t['surface']};
+            border: 1px solid {t['border']};
+            border-radius: 12px;
+            padding: 12px 18px;
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+            color: {t['ink_secondary']};
+            box-shadow: {t['card_shadow']};
         }}
         .metadata-bar strong {{
-            color: #ffffff;
+            color: {t['ink_primary']};
         }}
         .kpi-container {{
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            margin-bottom: 40px;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }}
+        @media (max-width: 900px) {{
+            .kpi-container {{
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }}
+        }}
+        @media (max-width: 560px) {{
+            .kpi-container {{
+                grid-template-columns: 1fr;
+            }}
         }}
         .kpi-card {{
-            background: rgba(255, 255, 255, 0.03);
+            background: {t['surface']};
             border-radius: 12px;
-            padding: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 18px 20px;
+            border: 1px solid {t['border']};
+            box-shadow: {t['card_shadow']};
             text-align: center;
         }}
         .kpi-label {{
-            font-size: 0.85rem;
-            color: #8b949e;
+            font-size: 0.78rem;
+            color: {t['ink_muted']};
             font-weight: 600;
             text-transform: uppercase;
+            letter-spacing: 0.06em;
             margin-bottom: 8px;
             text-wrap: balance;
         }}
         .kpi-value {{
-            font-size: 1.6rem;
-            font-weight: 700;
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
+            font-size: 1.5rem;
+            font-weight: 800;
         }}
         .section-title {{
-            font-size: 1.8rem;
-            font-weight: 600;
-            margin-top: 40px;
-            margin-bottom: 20px;
-            border-left: 4px solid #00e676;
-            padding-left: 15px;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: {t['ink_primary']};
+            margin-top: 32px;
+            margin-bottom: 16px;
+            border-left: 4px solid {t['accent']};
+            padding-left: 14px;
             text-wrap: balance;
         }}
         .summary-table {{
             width: 100%;
             border-collapse: collapse;
-            margin-top: 15px;
-            background: rgba(255, 255, 255, 0.02);
-            border-radius: 8px;
+            margin-top: 12px;
+            background: {t['surface']};
+            border: 1px solid {t['border']};
+            border-radius: 12px;
             overflow: hidden;
+            font-variant-numeric: tabular-nums;
         }}
         .summary-table th, .summary-table td {{
             padding: 12px 15px;
             text-align: left;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid {t['border']};
+            color: {t['ink_primary']};
         }}
         .summary-table th {{
-            background-color: rgba(255, 255, 255, 0.05);
-            color: #ffffff;
-            font-weight: 600;
+            background-color: {t['surface_soft']};
+            color: {t['ink_secondary']};
+            font-weight: 700;
+            font-size: 0.8rem;
         }}
         .summary-table tr:hover {{
-            background-color: rgba(255, 255, 255, 0.04);
+            background-color: {t['surface_soft']};
         }}
         .chart-container {{
-            background: rgba(30, 30, 38, 0.4);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: {t['surface']};
+            border: 1px solid {t['border']};
             border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 40px;
+            padding: 18px;
+            margin-bottom: 32px;
+            box-shadow: {t['card_shadow']};
         }}
         .footer {{
             text-align: center;
-            color: #8b949e;
-            font-size: 0.85rem;
-            margin-top: 60px;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            color: {t['ink_muted']};
+            font-size: 0.82rem;
+            margin-top: 48px;
+            border-top: 1px solid {t['border']};
             padding-top: 20px;
         }}
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">🩸 FIT 檔與乳酸協同分析報告</div>
-        <div class="subtitle">生理指標對照與乳酸動力學分析結果</div>
+        <div class="accent-rule"></div>
+        <div class="header">MyLACTATE® FIT 檔與乳酸協同分析報告</div>
+        <div class="subtitle">生理指標對照與汗乳酸動力學分析結果</div>
         
         <div class="metadata-bar">
-            📅 <strong>活動開始時間</strong>: {start_time.strftime('%Y-%m-%d %H:%M:%S')} &nbsp;|&nbsp; 
-            📄 <strong>檔案名稱</strong>: {safe_file_name}
+            <strong>活動開始時間</strong>: {start_time.strftime('%Y-%m-%d %H:%M:%S')} &nbsp;|&nbsp; 
+            <strong>檔案名稱</strong>: {safe_file_name}
         </div>
         
         <div class="kpi-container">
             <div class="kpi-card">
-                <div class="kpi-label">⏱️ 活動時長</div>
-                <div class="kpi-value" style="color: #00b0ff;">{duration_str}</div>
+                <div class="kpi-label">活動時長</div>
+                <div class="kpi-value" style="color: {cp['duration']};">{duration_str}</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">⚡ 平均 / 最大功率</div>
-                <div class="kpi-value" style="color: #29b6f6;">{power_str}</div>
+                <div class="kpi-label">平均 / 最大功率</div>
+                <div class="kpi-value" style="color: {cp['power']};">{power_str}</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">❤️ 平均 / 最大心率</div>
-                <div class="kpi-value" style="color: #ff5252;">{hr_str}</div>
+                <div class="kpi-label">平均 / 最大心率</div>
+                <div class="kpi-value" style="color: {cp['hr']};">{hr_str}</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">🔥 最大核心溫度</div>
-                <div class="kpi-value" style="color: #ff9100;">{core_str}</div>
+                <div class="kpi-label">最大核心溫度</div>
+                <div class="kpi-value" style="color: {cp['core_temp']};">{core_str}</div>
             </div>
         </div>
         
-        <div class="section-title">📊 數據協同分析圖表</div>
+        <div class="section-title">數據協同分析圖表</div>
         <div class="chart-container">
             {plotly_html}
         </div>
         
-        <div class="section-title">📋 生理數據對照彙整表</div>
+        <div class="section-title">生理數據對照彙整表</div>
         <div style="overflow-x: auto;">
             {table_html}
         </div>
         
         <div class="footer">
-            報告產生於：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | 本報告由 FIT 檔與乳酸協同分析工具產生。
+            報告產生於：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | MyLACTATE® FIT 檔與乳酸協同分析工具
         </div>
     </div>
 </body>
@@ -969,80 +998,8 @@ st.markdown("""
 })()"/>
 """, unsafe_allow_html=True)
 
-# 注入高級感 CSS 樣式 (依據 Modern Web Guidance 規範更新標準屬性與文字平衡)
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@300;400;600;700&display=swap');
-
-/* 全域字體、滾動條與平滑渲染 */
-html, body, [class*="css"] {
-    font-family: 'Outfit', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-    scrollbar-width: thin;
-}
-
-/* 漸層標題 (現代標準 background-clip 與 text-wrap: balance) */
-.title-container {
-    background: linear-gradient(90deg, #00e676, #00b0ff);
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    font-weight: 700;
-    font-size: 2.5rem;
-    margin-bottom: 0.2rem;
-    letter-spacing: -0.05rem;
-    text-wrap: balance;
-}
-
-.subtitle-text {
-    font-size: 1.05rem;
-    color: #8b949e;
-    margin-bottom: 1.8rem;
-    text-wrap: pretty;
-}
-
-/* 玻璃擬態卡片 */
-.metric-card {
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 12px;
-    padding: 15px 20px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
-    backdrop-filter: blur(10px);
-    transition: all 0.3s ease;
-    text-align: center;
-    margin-bottom: 10px;
-}
-.metric-card:hover {
-    border-color: rgba(0, 230, 118, 0.3);
-    box-shadow: 0 4px 20px rgba(0, 230, 118, 0.1);
-    transform: translateY(-2px);
-}
-
-.metric-label {
-    font-size: 0.85rem;
-    color: #8b949e;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05rem;
-    margin-bottom: 5px;
-}
-
-.metric-value {
-    font-size: 1.6rem;
-    font-weight: 700;
-}
-
-/* 分隔線樣式 */
-hr {
-    border: 0;
-    height: 1px;
-    background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.1), rgba(255,255,255,0));
-    margin: 20px 0;
-}
-</style>
-""", unsafe_allow_html=True)
+# 注入 MyLACTATE® 統一設計系統樣式 (預設暖霧陶瓷淺色，側邊欄可動態切換深海軍藍分析模式)
+st.markdown(ml_theme.get_streamlit_css("light"), unsafe_allow_html=True)
 
 # ----------------- 核心解析邏輯 -----------------
 
@@ -2204,11 +2161,12 @@ if st.session_state.get('firebase_uid'):
 st.sidebar.markdown("### 🎨 輸出報告顏色設定")
 chart_theme = st.sidebar.radio(
     "輸出報告顏色設定",
-    ["深色模式 (Dark)", "淺色模式 (Light)"],
+    ["淺色模式 (Light)", "深色模式 (Dark)"],
     label_visibility="collapsed",
-    help="設定數據協同圖表與匯出 HTML 分析報告之深色或淺色底色主題"
+    help="設定數據協同圖表、工作區與匯出 HTML 分析報告之暖霧淺色或深海軍藍夜間主題"
 )
 theme_str = "dark" if "Dark" in chart_theme else "light"
+st.markdown(ml_theme.get_streamlit_css(theme_str), unsafe_allow_html=True)
 st.sidebar.markdown("---")
 
 st.sidebar.markdown("### 🛠️ 整合分析工具模式")
@@ -2250,7 +2208,7 @@ st.query_params["app_mode"] = current_param
 st.session_state["_last_synced_app_mode"] = current_param
 
 if app_mode == "多期數據整合儀表板 (LacV5)":
-    st.markdown('<div class="title-container" style="display: flex; align-items: center;"><h1 style="margin: 0; color: #00f2fe;">📊 多期數據整合儀表板 (LacV5)</h1></div>', unsafe_allow_html=True)
+    st.markdown('<div class="title-container"><h1>多期數據整合儀表板 (LacV5)</h1></div>', unsafe_allow_html=True)
     st.markdown('<div class="subtitle-text">支援<b>從 Firebase 雲端選取歷史數據</b>，同時<b>保留上傳單期 HTML 報告</b>進行多期交叉對照與動力學分析。</div>', unsafe_allow_html=True)
 
     # 1. 來源選擇與設定
@@ -2418,7 +2376,7 @@ if app_mode == "多期數據整合儀表板 (LacV5)":
 
 
 if app_mode == "AI 運動生理週報與下一次處方":
-    st.markdown('<div class="title-container" style="display: flex; align-items: center;"><h1 style="margin: 0; color: #00f2fe;">💧 AI 運動生理週期分析與處方（汗乳酸動態）</h1></div>', unsafe_allow_html=True)
+    st.markdown('<div class="title-container"><h1>AI 運動生理週期分析與處方（汗乳酸動態）</h1></div>', unsafe_allow_html=True)
     st.caption("以穿戴式汗乳酸動力學、真實訓練間隔天數與代謝輸出比為核心之運動科學診斷")
 
     active_uid, active_email, athlete_name, is_coach_view = get_active_athlete_context()
@@ -2517,7 +2475,7 @@ if app_mode == "AI 運動生理週報與下一次處方":
 """)
                     return
 
-                html_report = awr.render_modern_html_report(report_data)
+                html_report = awr.render_modern_html_report(report_data, theme=theme_str)
                 st.session_state["cached_weekly_report_html"] = html_report
                 st.session_state["cached_report_key"] = current_cache_key
 
@@ -2538,10 +2496,10 @@ if app_mode == "AI 運動生理週報與下一次處方":
 
 encoded_logo = _get_cached_logo_b64()
 if encoded_logo:
-    img_tag = f'<img src="data:image/jpeg;base64,{encoded_logo}" style="height: 50px; vertical-align: middle; margin-right: 15px; border-radius: 50%; object-fit: cover;">'
-    st.markdown(f'<div class="title-container" style="display: flex; align-items: center;">{img_tag}FIT 檔與乳酸協同分析工具</div>', unsafe_allow_html=True)
+    img_tag = f'<img src="data:image/jpeg;base64,{encoded_logo}" style="height: 44px; vertical-align: middle; border-radius: 50%; object-fit: cover; border: 1px solid #D8D0C6;">'
+    st.markdown(f'<div class="title-container">{img_tag}<span>FIT 檔與乳酸協同分析工具</span></div>', unsafe_allow_html=True)
 else:
-    st.markdown('<div class="title-container">🩸 FIT 檔與乳酸協同分析工具</div>', unsafe_allow_html=True)
+    st.markdown('<div class="title-container">FIT 檔與乳酸協同分析工具</div>', unsafe_allow_html=True)
 st.markdown('<div class="subtitle-text">上傳運動 .fit 檔案，標定乳酸測試數據，進行心率、功率、核心體溫與乳酸的完美對照作圖。</div>', unsafe_allow_html=True)
 
 def get_default_lactate_df():
@@ -2731,19 +2689,19 @@ if fit_bytes is not None or loaded_cloud_session is not None:
         safe_file_name_disp = html.escape(str(file_name))
         st.markdown(f"**📅 活動開始時間**: {start_time.strftime('%Y-%m-%d %H:%M:%S')} (在地時間/UTC) | **📄 檔案名稱**: `{safe_file_name_disp}`{sport_badge}{gps_badge}", unsafe_allow_html=True)
         
+        cp = ml_theme.get_chart_palette(theme_str)
         kpi_cols = st.columns(4)
         with kpi_cols[0]:
-            st.markdown(f'<div class="metric-card"><div class="metric-label">⏱️ 活動時長</div><div class="metric-value" style="color: #00b0ff;">{duration_str}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-card"><div class="metric-label">活動時長</div><div class="metric-value" style="color: {cp["duration"]};">{duration_str}</div></div>', unsafe_allow_html=True)
         with kpi_cols[1]:
-            st.markdown(f'<div class="metric-card"><div class="metric-label">⚡ 平均 / 最大功率</div><div class="metric-value" style="color: #29b6f6;">{avg_power} / {max_power} W</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-card"><div class="metric-label">平均 / 最大功率</div><div class="metric-value" style="color: {cp["power"]};">{avg_power} / {max_power} W</div></div>', unsafe_allow_html=True)
         with kpi_cols[2]:
-            st.markdown(f'<div class="metric-card"><div class="metric-label">❤️ 平均 / 最大心率</div><div class="metric-value" style="color: #ff5252;">{avg_hr} / {max_hr} bpm</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="metric-card"><div class="metric-label">平均 / 最大心率</div><div class="metric-value" style="color: {cp["hr"]};">{avg_hr} / {max_hr} bpm</div></div>', unsafe_allow_html=True)
         with kpi_cols[3]:
             if max_core is not None:
-                st.markdown(f'<div class="metric-card"><div class="metric-label">🔥 最大核心溫度</div><div class="metric-value" style="color: #ff9100;">{max_core:.2f} °C</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="metric-card"><div class="metric-label">最大核心溫度</div><div class="metric-value" style="color: {cp["core_temp"]};">{max_core:.2f} °C</div></div>', unsafe_allow_html=True)
             else:
-                
-                st.markdown('<div class="metric-card"><div class="metric-label">🔥 最大核心溫度</div><div class="metric-value" style="color: #8b949e;">未偵測</div></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="metric-card"><div class="metric-label">最大核心溫度</div><div class="metric-value" style="color: {cp["muted"]};">未偵測</div></div>', unsafe_allow_html=True)
             
         if st.session_state.get('firebase_uid'):
             if st.session_state.get('last_uploaded_fit_name') != file_name:
@@ -3029,6 +2987,8 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                 ]
             )
             
+        cp = ml_theme.get_chart_palette(theme_str)
+
         # --- 第一層：功率與心率 ---
         # 功率 (W) - 原始數據
         fig.add_trace(
@@ -3036,7 +2996,7 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                 x=df['elapsed_minutes'],
                 y=df['power'],
                 name="功率 (W)",
-                line=dict(color="rgba(0, 176, 255, 0.25)", width=1),
+                line=dict(color=cp['power_raw'], width=1),
                 hoverinfo="skip" if smooth_power else "all"
             ),
             row=1, col=1, secondary_y=False
@@ -3050,7 +3010,7 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                     x=df['elapsed_minutes'],
                     y=df['power_smoothed'],
                     name="功率 (30s 平均)",
-                    line=dict(color="#00b0ff", width=2),
+                    line=dict(color=cp['power'], width=2),
                 ),
                 row=1, col=1, secondary_y=False
             )
@@ -3061,7 +3021,7 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                 x=df['elapsed_minutes'],
                 y=df['heart_rate'],
                 name="心率 (BPM)",
-                line=dict(color="#ff2a5f", width=1.5),
+                line=dict(color=cp['hr'], width=1.6),
             ),
             row=1, col=1, secondary_y=True
         )
@@ -3075,7 +3035,7 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                         x=df['elapsed_minutes'],
                         y=df['core_temp'],
                         name="核心溫度 (°C)",
-                        line=dict(color="#ff9100", width=2.5),
+                        line=dict(color=cp['core_temp'], width=2.5),
                         connectgaps=True
                     ),
                     row=2, col=1
@@ -3093,8 +3053,8 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                         y=all_lactate['lactate'],
                         name="乳酸 (mM)",
                         mode="lines+markers",
-                        marker=dict(size=10, color="#00e676", symbol="diamond", line=dict(color="white", width=1.5)),
-                        line=dict(color="#00e676", width=2.5, dash="dash"),
+                        marker=dict(size=10, color=cp['lactate'], symbol="diamond", line=dict(color=cp['marker_outline'], width=1.5)),
+                        line=dict(color=cp['lactate'], width=2.5, dash="dash"),
                         text=all_lactate['source'],
                         hovertemplate="時間: %{x:.1f} 分<br>乳酸: %{y:.2f} mM<br>來源: %{text}<extra></extra>"
                     ),
@@ -3109,8 +3069,8 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                         y=all_lactate['glucose'],
                         name="血糖 (mg/dL)",
                         mode="lines+markers",
-                        marker=dict(size=10, color="#d500f9", symbol="circle", line=dict(color="white", width=1.5)),
-                        line=dict(color="#d500f9", width=2.5, dash="dot"),
+                        marker=dict(size=10, color=cp['glucose'], symbol="circle", line=dict(color=cp['marker_outline'], width=1.5)),
+                        line=dict(color=cp['glucose'], width=2.5, dash="dot"),
                         text=all_lactate['source'],
                         hovertemplate="時間: %{x:.1f} 分<br>血糖: %{y:.1f} mg/dL<br>來源: %{text}<extra></extra>"
                     ),
@@ -3123,19 +3083,17 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                     x=r['elapsed_minutes'],
                     line_width=1,
                     line_dash="dash",
-                    line_color="rgba(255, 255, 255, 0.35)",
+                    line_color=cp['vline_color'],
                     row="all",
                     col=1
                 )
                 
         # --- 圖表佈局與樣式調整 ---
-        
-        is_dark = (theme_str == "dark")
         fig.update_layout(
             height=750,
             hovermode="x unified",
-            font=dict(size=20, color="#ffffff" if is_dark else "#000000"),
-            template="plotly_dark" if is_dark else "plotly_white",
+            font=dict(family=cp['font_family'], size=16, color=cp['font_color']),
+            template=cp['plotly_template'],
             legend=dict(
                 orientation="h",
                 yanchor="bottom",
@@ -3144,37 +3102,36 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                 x=1
             ),
             margin=dict(l=60, r=60, t=40, b=40),
-            plot_bgcolor='rgba(30, 30, 38, 0.4)' if is_dark else 'rgba(240, 240, 245, 0.4)',
-            paper_bgcolor='rgba(0,0,0,0)'
+            plot_bgcolor=cp['plot_bgcolor'],
+            paper_bgcolor=cp['paper_bgcolor']
         )
         
         # 坐標軸標題與格線
-
         fig.add_hrect(
-            y0=0, y1=15, line_width=0, fillcolor="rgba(0, 255, 0, 0.15)", opacity=0.3,
+            y0=0, y1=15, line_width=0, fillcolor=cp['zone_band_1'], opacity=1,
             row=lactate_row, col=1, secondary_y=False
         )
         fig.add_hrect(
-            y0=15, y1=30, line_width=0, fillcolor="rgba(255, 255, 0, 0.15)", opacity=0.3,
+            y0=15, y1=30, line_width=0, fillcolor=cp['zone_band_2'], opacity=1,
             row=lactate_row, col=1, secondary_y=False
         )
         fig.add_hrect(
-            y0=30, y1=45, line_width=0, fillcolor="rgba(255, 0, 0, 0.15)", opacity=0.3,
+            y0=30, y1=45, line_width=0, fillcolor=cp['zone_band_3'], opacity=1,
             row=lactate_row, col=1, secondary_y=False
         )
-        fig.update_xaxes(showgrid=False, ticks='outside', ticklen=6, tickwidth=1, showline=True, linewidth=1, linecolor='rgba(255,255,255,0.5)')
-        fig.update_yaxes(showgrid=False, ticks='outside', ticklen=6, tickwidth=1, showline=True, linewidth=1, linecolor='rgba(255,255,255,0.5)')
+        fig.update_xaxes(showgrid=False, ticks='outside', ticklen=6, tickwidth=1, showline=True, linewidth=1, linecolor=cp['axis_color'], tickfont=dict(color=cp['tick_color']))
+        fig.update_yaxes(showgrid=True, gridcolor=cp['grid_color'], gridwidth=1, ticks='outside', ticklen=6, tickwidth=1, showline=True, linewidth=1, linecolor=cp['axis_color'], tickfont=dict(color=cp['tick_color']))
         
         # 標定各軸名稱
-        fig.update_xaxes(title_text="時間 (相對分鐘)", row=lactate_row, col=1)
-        fig.update_yaxes(title_text="功率 (W)", row=1, col=1, secondary_y=False, title_font=dict(color="#00b0ff", size=18), tickfont=dict(size=14))
-        fig.update_yaxes(title_text="心率 (BPM)", row=1, col=1, secondary_y=True, title_font=dict(color="#ff2a5f", size=18), tickfont=dict(size=14))
+        fig.update_xaxes(title_text="時間 (相對分鐘)", row=lactate_row, col=1, title_font=dict(color=cp['tick_color'], size=14))
+        fig.update_yaxes(title_text="功率 (W)", row=1, col=1, secondary_y=False, title_font=dict(color=cp['power'], size=16), tickfont=dict(size=13, color=cp['tick_color']))
+        fig.update_yaxes(title_text="心率 (BPM)", row=1, col=1, secondary_y=True, title_font=dict(color=cp['hr'], size=16), tickfont=dict(size=13, color=cp['tick_color']))
         
         if show_temp_panel:
-            fig.update_yaxes(title_text="核心溫度 (°C)", row=2, col=1, title_font=dict(color="#ff9100", size=18), tickfont=dict(size=14))
+            fig.update_yaxes(title_text="核心溫度 (°C)", row=2, col=1, title_font=dict(color=cp['core_temp'], size=16), tickfont=dict(size=13, color=cp['tick_color']))
                 
-        fig.update_yaxes(title_text="乳酸 (mM)", row=lactate_row, col=1, secondary_y=False, range=[0, 45], title_font=dict(color="#00e676", size=18), tickfont=dict(size=14))
-        fig.update_yaxes(title_text="血糖 (mg/dL)", row=lactate_row, col=1, secondary_y=True, title_font=dict(color="#d500f9", size=18), tickfont=dict(size=14))
+        fig.update_yaxes(title_text="乳酸 (mM)", row=lactate_row, col=1, secondary_y=False, range=[0, 45], title_font=dict(color=cp['lactate'], size=16), tickfont=dict(size=13, color=cp['tick_color']))
+        fig.update_yaxes(title_text="血糖 (mg/dL)", row=lactate_row, col=1, secondary_y=True, title_font=dict(color=cp['glucose'], size=16), tickfont=dict(size=13, color=cp['tick_color']))
         
         st.plotly_chart(fig, use_container_width=True)
         
@@ -3231,7 +3188,8 @@ if fit_bytes is not None or loaded_cloud_session is not None:
                     'avg_hr': avg_hr,
                     'max_hr': max_hr,
                     'max_core': max_core
-                }
+                },
+                theme=theme_str
             )
             
             save_cols = st.columns(3)
@@ -3521,9 +3479,12 @@ else:
                             colors.append(f"#{r:02X}{g:02X}{b:02X}")
                         return colors
                     
+                    cp_trend = ml_theme.get_chart_palette(t_theme)
                     num_dates = len(dates_chrono)
-                    gradient_colors = generate_gradient('#E0F7FA', '#006064', num_dates)
+                    gradient_colors = generate_gradient(cp_trend['trend_ramp_start'], cp_trend['trend_ramp_end'], num_dates)
                     color_discrete_map = {d: c for d, c in zip(dates_chrono, gradient_colors)}
+                    latest_date = dates_chrono[-1]
+                    color_discrete_map[latest_date] = cp_trend['trend_latest']
                     
                     fig = px.line(
                         df_top5,
@@ -3533,12 +3494,11 @@ else:
                         markers=True,
                         color_discrete_map=color_discrete_map,
                         category_orders={'date_str': dates_chrono},
-                        title='📈 最近五期乳酸紀錄趨勢',
+                        title='最近五期乳酸紀錄趨勢',
                         labels={'測試點順序': '該期量測順序 (點)', 'lactate_mmol': '乳酸值 (mM)', 'date_str': '測試日期'}
                     )
                     
-                    # 最新一期特別強調線條寬度與標記
-                    latest_date = dates_chrono[-1]
+                    # 最新一期特別強調線條寬度與暖琥珀焦點色
                     for trace in fig.data:
                         if trace.name == latest_date:
                             trace.line.width = 3.5
@@ -3547,18 +3507,17 @@ else:
                             trace.line.width = 2.0
                             trace.marker.size = 6
                     
-                    is_dark_theme = (t_theme == "dark")
-                    axis_color = '#E0E0E0' if is_dark_theme else '#000000'
-                    font_color = '#FFFFFF' if is_dark_theme else '#000000'
+                    axis_color = cp_trend['axis_color']
+                    font_color = cp_trend['font_color']
                     
                     fig.update_layout(
                         xaxis_title="該期量測順序 (點)",
                         yaxis_title="乳酸值 (mM)",
                         xaxis=dict(tickmode='linear', tick0=1, dtick=1),
                         hovermode="x unified",
-                        plot_bgcolor='rgba(0,0,0,0)',
-                        paper_bgcolor='rgba(0,0,0,0)',
-                        font=dict(color=font_color, size=14),
+                        plot_bgcolor=cp_trend['plot_bgcolor'],
+                        paper_bgcolor=cp_trend['paper_bgcolor'],
+                        font=dict(family=cp_trend['font_family'], color=font_color, size=14),
                         legend=dict(
                             orientation="h",
                             yanchor="bottom",
@@ -3568,9 +3527,9 @@ else:
                             font=dict(size=12)
                         )
                     )
-                    # 套用高對比無格線風格
-                    fig.update_xaxes(showgrid=False, showline=True, linewidth=2, linecolor=axis_color, ticks='outside', tickcolor=axis_color, ticklen=5)
-                    fig.update_yaxes(showgrid=False, showline=True, linewidth=2, linecolor=axis_color, ticks='outside', tickcolor=axis_color, ticklen=5)
+                    # 套用精密格線風格
+                    fig.update_xaxes(showgrid=False, showline=True, linewidth=1.5, linecolor=axis_color, ticks='outside', tickcolor=axis_color, ticklen=5, tickfont=dict(color=cp_trend['tick_color']))
+                    fig.update_yaxes(showgrid=True, gridcolor=cp_trend['grid_color'], gridwidth=1, showline=True, linewidth=1.5, linecolor=axis_color, ticks='outside', tickcolor=axis_color, ticklen=5, tickfont=dict(color=cp_trend['tick_color']))
                     
                     st.plotly_chart(fig, use_container_width=True)
                     

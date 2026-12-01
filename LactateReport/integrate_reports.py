@@ -1,4 +1,5 @@
 import os
+import sys
 import re
 import json
 import glob
@@ -11,12 +12,17 @@ import fitparse
 
 import base64
 
-# Color Palettes for sessions
-POWER_SHADES = ['#00b0ff', '#00e5ff', '#0091ea', '#82b1ff', '#2979ff', '#00b8d4', '#00e5ff', '#00838f']
-HR_SHADES = ['#ff5252', '#ff1744', '#d50000', '#ff8a80', '#ff3d00', '#dd2c00', '#ff5252', '#c62828']
-CORE_TEMP_SHADES = ['#ffab40', '#ff9100', '#ff6d00', '#ffd180', '#ff9100', '#e65100', '#ff8f00', '#f57c00']
-LACTATE_SHADES = ['#69f0ae', '#00e676', '#00c853', '#b9f6ca', '#00e676', '#1b5e20', '#2e7d32', '#4caf50']
-GLUCOSE_SHADES = ['#ea80fc', '#d500f9', '#aa00ff', '#f50057', '#d500f9', '#4a148c', '#6a1b9a', '#8e24aa']
+_PARENT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _PARENT_DIR not in sys.path:
+    sys.path.insert(0, _PARENT_DIR)
+import mylactate_theme as ml_theme
+
+# Color Palettes for sessions (Desaturated packaging-aligned ramps)
+POWER_SHADES = ['#13263D', '#2D4B6E', '#4B6B8F', '#6B88A8', '#1D3858', '#3B5C80', '#5B7B9E', '#839DB8']
+HR_SHADES = ['#B84435', '#C95A4B', '#9E372A', '#D87366', '#A83D2F', '#C14D3E', '#DF8579', '#8A2D21']
+CORE_TEMP_SHADES = ['#C87D28', '#D9923B', '#A8671D', '#E3A75B', '#B87121', '#CF8630', '#E8B878', '#8F5614']
+LACTATE_SHADES = ['#3A7D6C', '#4D9482', '#2C6355', '#68AA99', '#327060', '#589D8C', '#7CB8A8', '#224F44']
+GLUCOSE_SHADES = ['#6D597A', '#836E91', '#584763', '#9B87A8', '#624F6E', '#796487', '#B19EC0', '#4A3B54']
 
 def decode_plotly_array(val):
     if isinstance(val, list):
@@ -395,16 +401,20 @@ def compute_session_stats(df_fit_down, df_lac):
             
     return stats
 
-def build_integrated_html(raw_data_dict, theme='dark'):
-    is_dark = (theme == 'dark')
-    bg_color = "#0f172a" if is_dark else "#f8fafc"
-    text_color = "#f8fafc" if is_dark else "#000000"
-    card_bg = "rgba(30, 41, 59, 0.7)" if is_dark else "#ffffff"
-    axis_color = "'rgba(255, 255, 255, 0.5)'" if is_dark else "'#000000'"
-    grid_color = "'rgba(255, 255, 255, 0.08)'" if is_dark else "'rgba(0, 0, 0, 0.06)'"
-    tick_color = "'#94a3b8'" if is_dark else "'#000000'"
-    title_color = "'#cbd5e1'" if is_dark else "'#000000'"
-    legend_color = "'#e2e8f0'" if is_dark else "'#000000'"
+def build_integrated_html(raw_data_dict, theme='light'):
+    t = ml_theme.get_tokens(theme)
+    cp = ml_theme.get_chart_palette(theme)
+    is_dark = (t['theme'] == 'dark')
+    bg_color = t['canvas']
+    text_color = t['ink_primary']
+    card_bg = t['surface']
+    axis_color = repr(cp['axis_color'])
+    grid_color = repr(cp['grid_color'])
+    tick_color = repr(cp['tick_color'])
+    title_color = repr(t['ink_primary'])
+    legend_color = repr(t['ink_secondary'])
+    tooltip_bg = "'rgba(13, 25, 41, 0.94)'" if is_dark else "'rgba(19, 38, 61, 0.94)'"
+    zero_line_stroke = "'rgba(217, 146, 59, 0.45)'" if is_dark else "'rgba(200, 125, 40, 0.45)'"
     """
     Generates a beautiful Chart.js-based integrated HTML report using the raw data dictionary.
     """
@@ -445,7 +455,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
         if max_glu != '-':
             glucose_box_html = f"""
                     <div class="metric-box" style="grid-column: span 2;">
-                        <span class="metric-title" style="color: #d500f9;">🩸 最大血糖</span>
+                        <span class="metric-title" style="color: var(--color-glucose);">🩸 最大血糖</span>
                         <span class="metric-value">{max_glu}</span>
                     </div>
             """
@@ -523,51 +533,56 @@ def build_integrated_html(raw_data_dict, theme='dark'):
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>乳酸與生理指標整合多期分析儀表板</title>
-    <!-- Outfit & Inter Google Fonts -->
+    <!-- Geist + Geist Mono + Noto Sans TC -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700;800&family=Geist:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Chart.js CDN & Zoom Plugin -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
     <style>
         :root {{
             --bg-color: {bg_color};
+            --surface-soft: {t['surface_soft']};
             --card-bg: {card_bg};
-            --card-border: {'rgba(255, 255, 255, 0.06)' if is_dark else 'rgba(0, 0, 0, 0.1)'};
+            --card-border: {t['border']};
+            --border-strong: {t['border_strong']};
             --text-primary: {text_color};
-            --text-secondary: {tick_color.strip("'")};
-            
-            --color-power: #00e5ff;
-            --color-power-glow: rgba(0, 229, 255, 0.15);
-            --color-hr: #ff1744;
-            --color-hr-glow: rgba(255, 23, 68, 0.15);
-            --color-temp: #ff9100;
-            --color-temp-glow: rgba(255, 145, 0, 0.15);
-            --color-lactate: #00e676;
-            --color-lactate-glow: rgba(0, 230, 118, 0.15);
-            --color-glucose: #d500f9;
-            --color-glucose-glow: rgba(213, 0, 249, 0.15);
+            --text-secondary: {t['ink_secondary']};
+            --text-muted: {t['ink_muted']};
+            --accent: {t['accent']};
+            --accent-tint: {t['accent_tint']};
+            --navy: {t['navy']};
+            --navy-tint: {t['navy_tint']};
+
+            --color-power: {cp['power']};
+            --color-power-glow: {t['zone_2_tint']};
+            --color-hr: {cp['hr']};
+            --color-hr-glow: {t['zone_4_tint']};
+            --color-temp: {cp['core_temp']};
+            --color-temp-glow: {t['zone_3_tint']};
+            --color-lactate: {cp['lactate']};
+            --color-lactate-glow: {t['zone_1_tint']};
+            --color-glucose: {cp['glucose']};
+            --color-glucose-glow: {t['glucose_tint']};
         }}
 
         * {{
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+            scrollbar-color: var(--border-strong) transparent;
             scrollbar-width: thin;
         }}
 
         body {{
             background-color: var(--bg-color);
-            background-image: 
-                radial-gradient(circle at 20% 30%, rgba(0, 229, 255, 0.03) 0%, transparent 40%),
-                radial-gradient(circle at 80% 70%, rgba(255, 23, 68, 0.03) 0%, transparent 40%);
             color: var(--text-primary);
-            font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
-            min-height: 100vh;
-            padding: 40px 20px;
+            font-family: {cp['font_family']};
+            min-height: 100dvh;
+            padding: 36px 20px;
             overflow-x: hidden;
+            line-height: 1.6;
         }}
 
         .container {{
@@ -575,7 +590,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
             margin: 0 auto;
             display: flex;
             flex-direction: column;
-            gap: 30px;
+            gap: 26px;
         }}
 
         /* Header */
@@ -583,8 +598,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
             display: flex;
             flex-direction: column;
             gap: 8px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-            padding-bottom: 24px;
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 22px;
         }}
 
         .title-wrapper {{
@@ -594,29 +609,20 @@ def build_integrated_html(raw_data_dict, theme='dark'):
         }}
 
         .logo-icon {{
-            font-size: 2.2rem;
-            background: linear-gradient(135deg, var(--color-lactate), var(--color-power));
-            background-clip: text;
-            -webkit-background-clip: text;
-            color: transparent;
-            -webkit-text-fill-color: transparent;
-            filter: drop-shadow(0 0 10px rgba(0, 230, 118, 0.3));
+            font-size: 2rem;
+            color: var(--accent);
         }}
 
         h1 {{
-            font-size: 2.5rem;
+            font-size: clamp(1.75rem, 3vw, 2.35rem);
             font-weight: 800;
-            background: linear-gradient(135deg, #ffffff 30%, #cbd5e1 100%);
-            background-clip: text;
-            -webkit-background-clip: text;
-            color: transparent;
-            -webkit-text-fill-color: transparent;
-            letter-spacing: -0.5px;
+            color: var(--text-primary);
+            letter-spacing: -0.025em;
             text-wrap: balance;
         }}
 
         .subtitle {{
-            font-size: 1.1rem;
+            font-size: 1rem;
             color: var(--text-secondary);
             font-weight: 400;
             text-wrap: pretty;
@@ -625,19 +631,17 @@ def build_integrated_html(raw_data_dict, theme='dark'):
         /* KPI Grid */
         .kpi-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 18px;
         }}
 
         .kpi-card {{
             background: var(--card-bg);
             border: 1px solid var(--card-border);
-            border-radius: 16px;
-            padding: 24px;
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
-            transition: all 0.3s ease;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: {t['card_shadow']};
+            transition: border-color 160ms ease, transform 160ms ease;
             position: relative;
             overflow: hidden;
         }}
@@ -649,47 +653,49 @@ def build_integrated_html(raw_data_dict, theme='dark'):
             left: 0;
             width: 100%;
             height: 4px;
-            background: linear-gradient(90deg, var(--color-power), var(--color-lactate));
-            opacity: 0.8;
+            background: linear-gradient(90deg, var(--navy) 0%, var(--navy) 72%, var(--accent) 72%, var(--accent) 100%);
         }}
 
         .kpi-card:hover {{
-            transform: translateY(-5px);
-            border-color: rgba(255, 255, 255, 0.12);
-            box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.3);
+            transform: translateY(-2px);
+            border-color: var(--accent);
         }}
 
         .kpi-header {{
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }}
 
         .kpi-date {{
-            font-size: 1.3rem;
-            font-weight: 700;
-            letter-spacing: 0.5px;
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
+            font-size: 1.2rem;
+            font-weight: 800;
+            letter-spacing: -0.01em;
         }}
 
         .kpi-time {{
-            font-size: 0.85rem;
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
+            font-size: 0.8rem;
             color: var(--text-secondary);
-            background: rgba(255, 255, 255, 0.05);
+            background: var(--surface-soft);
             padding: 4px 10px;
-            border-radius: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            border: 1px solid var(--card-border);
         }}
 
         .kpi-metrics {{
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 15px;
+            gap: 12px;
         }}
 
         .metric-box {{
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.03);
+            background: var(--surface-soft);
+            border: 1px solid var(--card-border);
             border-radius: 10px;
             padding: 12px;
             display: flex;
@@ -698,66 +704,69 @@ def build_integrated_html(raw_data_dict, theme='dark'):
         }}
 
         .metric-title {{
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             color: var(--text-secondary);
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.05em;
             font-weight: 600;
         }}
 
         .metric-value {{
-            font-size: 1.25rem;
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
+            font-size: 1.15rem;
             font-weight: 700;
         }}
 
         /* Controls Section */
         .controls-section {{
-            background: rgba(13, 20, 35, 0.3);
+            background: var(--card-bg);
             border: 1px solid var(--card-border);
-            border-radius: 16px;
-            padding: 24px;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: {t['card_shadow']};
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 18px;
         }}
 
         .control-group-title {{
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-muted);
             text-transform: uppercase;
-            letter-spacing: 1px;
+            letter-spacing: 0.08em;
             margin-bottom: 10px;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
         }}
 
         .control-group-title::after {{
             content: '';
             flex: 1;
             height: 1px;
-            background: rgba(255, 255, 255, 0.05);
+            background: var(--card-border);
         }}
 
         .button-group {{
             display: flex;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 10px;
         }}
 
         .btn {{
             font-family: inherit;
-            font-size: 0.95rem;
+            font-size: 0.88rem;
             font-weight: 600;
-            padding: 10px 20px;
-            border-radius: 30px;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            background: rgba(255, 255, 255, 0.02);
+            padding: 9px 18px;
+            border-radius: 9999px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface-soft);
             color: var(--text-secondary);
             cursor: pointer;
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-            display: flex;
+            transition: all 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: inline-flex;
             align-items: center;
             gap: 8px;
             outline: none;
@@ -765,74 +774,68 @@ def build_integrated_html(raw_data_dict, theme='dark'):
 
         .btn:hover {{
             color: var(--text-primary);
-            background: rgba(255, 255, 255, 0.06);
-            border-color: rgba(255, 255, 255, 0.15);
+            border-color: var(--accent);
+        }}
+
+        .btn:active {{
+            transform: translateY(1px);
         }}
 
         /* Toggle Active Styles */
         .btn.active[data-date] {{
-            background: rgba(255, 255, 255, 0.9);
-            color: #020617;
-            border-color: #ffffff;
-            box-shadow: 0 0 15px rgba(255, 255, 255, 0.15);
+            background: var(--navy);
+            color: {t['ink_inverse']};
+            border-color: var(--navy);
         }}
 
         .btn.active[data-metric="power"] {{
             border-color: var(--color-power);
             color: var(--color-power);
             background: var(--color-power-glow);
-            box-shadow: 0 0 15px rgba(0, 229, 255, 0.1);
         }}
 
         .btn.active[data-metric="hr"] {{
             border-color: var(--color-hr);
             color: var(--color-hr);
             background: var(--color-hr-glow);
-            box-shadow: 0 0 15px rgba(255, 23, 68, 0.1);
         }}
 
         .btn.active[data-metric="coreTemp"] {{
             border-color: var(--color-temp);
             color: var(--color-temp);
             background: var(--color-temp-glow);
-            box-shadow: 0 0 15px rgba(255, 145, 0, 0.1);
         }}
 
         .btn.active[data-metric="lactate"] {{
             border-color: var(--color-lactate);
             color: var(--color-lactate);
             background: var(--color-lactate-glow);
-            box-shadow: 0 0 15px rgba(0, 230, 118, 0.1);
         }}
-        
+
         .btn.active[data-metric="glucose"] {{
             border-color: var(--color-glucose);
             color: var(--color-glucose);
             background: var(--color-glucose-glow);
-            box-shadow: 0 0 15px rgba(213, 0, 249, 0.1);
         }}
 
         .btn-utility {{
-            font-size: 0.85rem;
-            padding: 8px 16px;
+            font-size: 0.82rem;
+            padding: 7px 14px;
             border-radius: 8px;
             background: transparent;
-            border: 1px dashed rgba(255, 255, 255, 0.15);
+            border: 1px dashed var(--border-strong);
         }}
 
         #font-scale-select {{
             appearance: none;
             -webkit-appearance: none;
             -moz-appearance: none;
-            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236E7A88' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
             background-repeat: no-repeat;
-            background-position: right 15px center;
+            background-position: right 14px center;
             background-size: 16px;
-            padding-right: 40px;
-        }}
-
-        #font-scale-select:hover {{
-            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23f8fafc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
+            padding-right: 38px;
+            color: var(--text-primary);
         }}
 
         /* Chart Section */
@@ -840,10 +843,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
             background: var(--card-bg);
             border: 1px solid var(--card-border);
             border-radius: 16px;
-            padding: 24px 28px;
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            padding: 22px 26px;
+            box-shadow: {t['card_shadow']};
             position: relative;
         }}
 
@@ -865,20 +866,19 @@ def build_integrated_html(raw_data_dict, theme='dark'):
         .chart-badge {{
             font-size: 0.72rem;
             font-weight: 700;
-            letter-spacing: 0.8px;
+            letter-spacing: 0.08em;
             padding: 4px 10px;
             border-radius: 6px;
-            background: rgba(0, 229, 255, 0.12);
-            color: #00e5ff;
-            border: 1px solid rgba(0, 229, 255, 0.25);
+            background: var(--navy-tint);
+            color: var(--navy);
+            border: 1px solid var(--border-strong);
             text-transform: uppercase;
         }}
 
         .chart-title {{
-            font-size: 1.12rem;
+            font-size: 1.08rem;
             font-weight: 700;
             color: var(--text-primary);
-            letter-spacing: 0.2px;
             margin: 0;
         }}
 
@@ -886,44 +886,32 @@ def build_integrated_html(raw_data_dict, theme='dark'):
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 500;
             color: var(--text-secondary);
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 5px 14px;
-            border-radius: 20px;
+            background: var(--surface-soft);
+            border: 1px solid var(--card-border);
+            padding: 5px 12px;
+            border-radius: 9999px;
         }}
 
         .sync-dot {{
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background: #00e5ff;
-            box-shadow: 0 0 8px #00e5ff;
+            background: var(--color-lactate);
             display: inline-block;
-            animation: pulse 2s infinite;
-        }}
-
-        @keyframes pulse {{
-            0% {{ opacity: 0.4; transform: scale(0.9); }}
-            50% {{ opacity: 1; transform: scale(1.1); }}
-            100% {{ opacity: 0.4; transform: scale(0.9); }}
         }}
 
         .btn-primary {{
-            background: rgba(0, 229, 255, 0.12) !important;
-            border-color: rgba(0, 229, 255, 0.35) !important;
-            color: #00e5ff !important;
-            box-shadow: 0 0 15px rgba(0, 229, 255, 0.1);
+            background: var(--accent) !important;
+            border-color: var(--accent) !important;
+            color: #FFFFFF !important;
         }}
 
         .btn-primary:hover {{
-            background: rgba(0, 229, 255, 0.22) !important;
-            border-color: rgba(0, 229, 255, 0.6) !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(0, 229, 255, 0.25);
-            transform: translateY(-1px);
+            background: {t['accent_hover']} !important;
+            border-color: {t['accent_hover']} !important;
         }}
 
         .chart-wrapper {{
@@ -934,16 +922,16 @@ def build_integrated_html(raw_data_dict, theme='dark'):
 
         footer {{
             text-align: center;
-            color: var(--text-secondary);
-            font-size: 0.9rem;
-            padding: 20px 0 40px 0;
-            border-top: 1px solid rgba(255, 255, 255, 0.05);
-            margin-top: 20px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            padding: 20px 0 36px 0;
+            border-top: 1px solid var(--card-border);
+            margin-top: 16px;
         }}
 
         @media (max-width: 768px) {{
             h1 {{
-                font-size: 1.8rem;
+                font-size: 1.7rem;
             }}
             .kpi-grid {{
                 grid-template-columns: 1fr;
@@ -1035,7 +1023,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
         <div class="chart-card" style="margin-top: 24px;">
             <div class="chart-header">
                 <div class="chart-title-box">
-                    <span class="chart-badge" style="background: rgba(0, 230, 118, 0.12); color: #00e676; border-color: rgba(0, 230, 118, 0.25);">METABOLISM</span>
+                    <span class="chart-badge" style="background: var(--color-lactate-glow); color: var(--color-lactate); border-color: var(--color-lactate);">METABOLISM</span>
                     <h3 class="chart-title">💧 代謝與乳酸動力學 (乳酸 / 血糖)</h3>
                 </div>
                 <div class="chart-sync-badge">
@@ -1233,7 +1221,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     display: true,
                     text: '相對時間 (分鐘)',
                     color: {tick_color},
-                    font: {{ family: 'Outfit', size: baseFontSizes.axisTitle, weight: 'bold' }}
+                    font: {{ family: 'Geist, Noto Sans TC, sans-serif', size: baseFontSizes.axisTitle, weight: 'bold' }}
                 }},
                 grid: {{
                     drawOnChartArea: true,
@@ -1250,7 +1238,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                 }},
                 ticks: {{
                     color: {tick_color},
-                    font: {{ family: 'Inter', size: baseFontSizes.axisTicks }}
+                    font: {{ family: 'Geist Mono, Noto Sans TC, monospace', size: baseFontSizes.axisTicks }}
                 }}
             }},
             yPowerHr: {{
@@ -1263,7 +1251,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     display: true,
                     text: '功率 (W) / 心率 (BPM)',
                     color: {title_color},
-                    font: {{ family: 'Outfit', size: baseFontSizes.axisTitle, weight: 'bold' }}
+                    font: {{ family: 'Geist, Noto Sans TC, sans-serif', size: baseFontSizes.axisTitle, weight: 'bold' }}
                 }},
                 grid: {{
                     drawOnChartArea: false,
@@ -1280,7 +1268,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                 }},
                 ticks: {{
                     color: {title_color},
-                    font: {{ family: 'Inter', size: baseFontSizes.axisTicks }}
+                    font: {{ family: 'Geist Mono, Noto Sans TC, monospace', size: baseFontSizes.axisTicks }}
                 }},
                 min: 0,
                 suggestedMax: 450
@@ -1294,8 +1282,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                 title: {{
                     display: true,
                     text: '乳酸值 (mM)',
-                    color: '#00e676',
-                    font: {{ family: 'Outfit', size: baseFontSizes.axisTitle, weight: 'bold' }}
+                    color: '{cp['lactate']}',
+                    font: {{ family: 'Geist, Noto Sans TC, sans-serif', size: baseFontSizes.axisTitle, weight: 'bold' }}
                 }},
                 grid: {{
                     drawOnChartArea: false,
@@ -1311,8 +1299,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     color: {axis_color}
                 }},
                 ticks: {{
-                    color: '#00e676',
-                    font: {{ family: 'Inter', size: baseFontSizes.axisTicks }}
+                    color: '{cp['lactate']}',
+                    font: {{ family: 'Geist Mono, Noto Sans TC, monospace', size: baseFontSizes.axisTicks }}
                 }},
                 min: 0,
                 suggestedMax: 30
@@ -1326,8 +1314,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                 title: {{
                     display: true,
                     text: '核心溫度 (°C)',
-                    color: '#ff9100',
-                    font: {{ family: 'Outfit', size: baseFontSizes.axisTitle, weight: 'bold' }}
+                    color: '{cp['core_temp']}',
+                    font: {{ family: 'Geist, Noto Sans TC, sans-serif', size: baseFontSizes.axisTitle, weight: 'bold' }}
                 }},
                 grid: {{
                     drawOnChartArea: false,
@@ -1343,8 +1331,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     color: {axis_color}
                 }},
                 ticks: {{
-                    color: '#ff9100',
-                    font: {{ family: 'Inter', size: baseFontSizes.axisTicks }}
+                    color: '{cp['core_temp']}',
+                    font: {{ family: 'Geist Mono, Noto Sans TC, monospace', size: baseFontSizes.axisTicks }}
                 }},
                 min: 36,
                 max: 42
@@ -1362,8 +1350,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                 title: {{
                     display: true,
                     text: '血糖值 (mg/dL)',
-                    color: '#d500f9',
-                    font: {{ family: 'Outfit', size: baseFontSizes.axisTitle, weight: 'bold' }}
+                    color: '{cp['glucose']}',
+                    font: {{ family: 'Geist, Noto Sans TC, sans-serif', size: baseFontSizes.axisTitle, weight: 'bold' }}
                 }},
                 grid: {{
                     drawOnChartArea: false,
@@ -1379,8 +1367,8 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     color: {axis_color}
                 }},
                 ticks: {{
-                    color: '#d500f9',
-                    font: {{ family: 'Inter', size: baseFontSizes.axisTicks }}
+                    color: '{cp['glucose']}',
+                    font: {{ family: 'Geist Mono, Noto Sans TC, monospace', size: baseFontSizes.axisTicks }}
                 }},
                 min: 50,
                 suggestedMax: 200
@@ -1475,7 +1463,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     labels: {{
                         color: {legend_color},
                         font: {{
-                            family: 'Outfit, sans-serif',
+                            family: 'Geist, Noto Sans TC, sans-serif',
                             size: baseFontSizes.legend
                         }},
                         boxWidth: 20,
@@ -1483,12 +1471,12 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     }}
                 }},
                 tooltip: {{
-                    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                    titleColor: '#f8fafc',
-                    titleFont: {{ family: 'Outfit', size: baseFontSizes.tooltipTitle, weight: 'bold' }},
-                    bodyColor: '#cbd5e1',
-                    bodyFont: {{ family: 'Inter', size: baseFontSizes.tooltipBody }},
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
+                    backgroundColor: {tooltip_bg},
+                    titleColor: '#FAF8F5',
+                    titleFont: {{ family: 'Geist, Noto Sans TC, sans-serif', size: baseFontSizes.tooltipTitle, weight: 'bold' }},
+                    bodyColor: '#D8D0C6',
+                    bodyFont: {{ family: 'Geist Mono, Noto Sans TC, monospace', size: baseFontSizes.tooltipBody }},
+                    borderColor: 'rgba(216, 208, 198, 0.25)',
                     borderWidth: 1,
                     padding: 12,
                     cornerRadius: 10,
@@ -1546,7 +1534,7 @@ def build_integrated_html(raw_data_dict, theme='dark'):
                     ctx.beginPath();
                     ctx.lineWidth = 1.5;
                     ctx.setLineDash([4, 4]);
-                    ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+                    ctx.strokeStyle = {zero_line_stroke};
                     ctx.moveTo(xPos, top);
                     ctx.lineTo(xPos, bottom);
                     ctx.stroke();

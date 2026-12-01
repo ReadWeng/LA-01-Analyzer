@@ -11,7 +11,8 @@ env/
 *.log
 *.tmp
 test_*.html
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 *.env
 .env
 screenshots/

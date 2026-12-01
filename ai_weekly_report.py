@@ -18,6 +18,7 @@ import numpy as np
 
 import weekly_physio_engine as wpe
 import ai_coach_generator as acg
+import mylactate_theme as ml_theme
 
 
 def generate_weekly_report_data(
@@ -77,10 +78,14 @@ def generate_weekly_report_data(
     }
 
 
-def render_modern_html_report(report_data):
+def render_modern_html_report(report_data, theme="light"):
     """
-    將汗乳酸運算數據與 AI 處方渲染為現代科技感 HTML 儀表板
+    將汗乳酸運算數據與 AI 處方渲染為對齊 MyLACTATE® 設計系統的 HTML 儀表板
     """
+    t = ml_theme.get_tokens(theme)
+    cp = ml_theme.get_chart_palette(theme)
+    is_dark = (t["theme"] == "dark")
+
     athlete = report_data.get("athlete_name", "選手")
     metrics = report_data.get("metrics", {})
     ai = report_data.get("ai_analysis", {})
@@ -103,80 +108,71 @@ def render_modern_html_report(report_data):
         f_latest_date = fatigue_kinetics.get("latest_date", "最新期")
 
         if f_status == "FATIGUE_LEFTWARD_SHIFT":
-            c_color = "#ff5252"
-            c_border = "rgba(255, 82, 82, 0.35)"
-            c_bg = "linear-gradient(135deg, rgba(255, 82, 82, 0.09) 0%, rgba(22, 27, 34, 0.85) 100%)"
-            badge_bg = "rgba(255, 82, 82, 0.18)"
+            c_color = t["zone_4"]
+            badge_bg = t["zone_4_tint"]
         elif f_status == "ADAPTATION_RIGHTWARD_SHIFT":
-            c_color = "#00e676"
-            c_border = "rgba(0, 230, 118, 0.35)"
-            c_bg = "linear-gradient(135deg, rgba(0, 230, 118, 0.09) 0%, rgba(22, 27, 34, 0.85) 100%)"
-            badge_bg = "rgba(0, 230, 118, 0.18)"
+            c_color = t["zone_1"]
+            badge_bg = t["zone_1_tint"]
         elif f_status == "METABOLIC_STABLE":
-            c_color = "#ffab00"
-            c_border = "rgba(255, 171, 0, 0.35)"
-            c_bg = "linear-gradient(135deg, rgba(255, 171, 0, 0.09) 0%, rgba(22, 27, 34, 0.85) 100%)"
-            badge_bg = "rgba(255, 171, 0, 0.18)"
+            c_color = t["zone_2"]
+            badge_bg = t["zone_2_tint"]
         else:
-            c_color = "#00f2fe"
-            c_border = "rgba(0, 242, 254, 0.35)"
-            c_bg = "linear-gradient(135deg, rgba(0, 242, 254, 0.09) 0%, rgba(22, 27, 34, 0.85) 100%)"
-            badge_bg = "rgba(0, 242, 254, 0.18)"
+            c_color = t["accent"]
+            badge_bg = t["accent_tint"]
 
         f_mech = str(fatigue_kinetics.get("physio_mechanism", "")).replace("\n", "<br>")
         f_rx = str(fatigue_kinetics.get("training_prescription", "")).replace("\n", "<br>")
 
         fatigue_kinetics_card_html = f"""
-        <div class="section-box" style="border: 1px solid {c_border}; background: {c_bg}; margin-bottom: 28px;">
+        <div class="section-box" style="border: 1px solid {t['border']}; border-top: 3px solid {c_color}; margin-bottom: 28px;">
             <div class="section-header" style="justify-content: space-between; flex-wrap: wrap; gap: 10px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <span class="section-icon">🧠</span>
                     <span class="section-title">近五期乳酸疲勞動力學評估與處方依據 (lactate-fatigue-analyzer)</span>
                 </div>
-                <span style="background: {badge_bg}; border: 1px solid {c_color}; color: {c_color}; padding: 4px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 700;">
+                <span style="background: {badge_bg}; border: 1px solid {c_color}; color: {c_color}; padding: 4px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 700;">
                     {f_badge}
                 </span>
             </div>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0 20px;">
-                <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 16px;">
-                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">最新期 ({f_latest_date}) 平均乳酸</div>
-                    <div style="font-size: 1.35rem; font-weight: 800; color: #ffffff; margin-top: 4px;">{f_latest_mean:.2f} <span style="font-size: 0.85rem; color: var(--text-secondary);">mM</span></div>
+                <div style="background: {t['surface_soft']}; border: 1px solid {t['border']}; border-radius: 12px; padding: 12px 16px;">
+                    <div style="font-size: 0.75rem; color: {t['ink_muted']}; font-weight: 600;">最新期 ({f_latest_date}) 平均乳酸</div>
+                    <div class="mono" style="font-size: 1.35rem; font-weight: 800; color: {t['ink_primary']}; margin-top: 4px;">{f_latest_mean:.2f} <span style="font-size: 0.85rem; color: {t['ink_secondary']};">mM</span></div>
                 </div>
-                <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 16px;">
-                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">前期歷史基準平均</div>
-                    <div style="font-size: 1.35rem; font-weight: 800; color: #94a3b8; margin-top: 4px;">{f_prev_mean:.2f} <span style="font-size: 0.85rem; color: var(--text-secondary);">mM</span></div>
+                <div style="background: {t['surface_soft']}; border: 1px solid {t['border']}; border-radius: 12px; padding: 12px 16px;">
+                    <div style="font-size: 0.75rem; color: {t['ink_muted']}; font-weight: 600;">前期歷史基準平均</div>
+                    <div class="mono" style="font-size: 1.35rem; font-weight: 800; color: {t['ink_secondary']}; margin-top: 4px;">{f_prev_mean:.2f} <span style="font-size: 0.85rem; color: {t['ink_secondary']};">mM</span></div>
                 </div>
-                <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 16px;">
-                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">最新期 vs 基準差異 (Δ)</div>
-                    <div style="font-size: 1.35rem; font-weight: 800; color: {c_color}; margin-top: 4px;">
+                <div style="background: {t['surface_soft']}; border: 1px solid {t['border']}; border-radius: 12px; padding: 12px 16px;">
+                    <div style="font-size: 0.75rem; color: {t['ink_muted']}; font-weight: 600;">最新期 vs 基準差異 (Δ)</div>
+                    <div class="mono" style="font-size: 1.35rem; font-weight: 800; color: {c_color}; margin-top: 4px;">
                         {f_diff:+.2f} <span style="font-size: 0.85rem;">mM ({f_diff_pct:+.1f}%)</span>
                     </div>
                 </div>
-                <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 16px;">
-                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">最小可偵測變化量 (MDC₉₅)</div>
-                    <div style="font-size: 1.35rem; font-weight: 800; color: #00f2fe; margin-top: 4px;">±{f_mdc:.2f} <span style="font-size: 0.85rem; color: var(--text-secondary);">mM</span></div>
+                <div style="background: {t['surface_soft']}; border: 1px solid {t['border']}; border-radius: 12px; padding: 12px 16px;">
+                    <div style="font-size: 0.75rem; color: {t['ink_muted']}; font-weight: 600;">最小可偵測變化量 (MDC₉₅)</div>
+                    <div class="mono" style="font-size: 1.35rem; font-weight: 800; color: {t['navy']}; margin-top: 4px;">±{f_mdc:.2f} <span style="font-size: 0.85rem; color: {t['ink_secondary']};">mM</span></div>
                 </div>
             </div>
 
-            <div style="background: rgba(15, 23, 42, 0.75); border-left: 4px solid {c_color}; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 0.92rem; line-height: 1.7; color: #e2e8f0;">
-                <div style="font-weight: 700; color: #ffffff; margin-bottom: 6px;">🔬 生理動力學機制解析（Okawara 2022 & Takemoto 2026 模型）：</div>
+            <div style="background: {t['surface_soft']}; border: 1px solid {t['border']}; border-left: 4px solid {c_color}; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 0.92rem; line-height: 1.7; color: {t['ink_secondary']};">
+                <div style="font-weight: 700; color: {t['ink_primary']}; margin-bottom: 6px;">生理動力學機制解析（Okawara 2022 &amp; Takemoto 2026 模型）：</div>
                 {f_mech}
             </div>
 
-            <div style="background: rgba(15, 23, 42, 0.75); border-left: 4px solid #00e676; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 0.92rem; line-height: 1.7; color: #e2e8f0;">
-                <div style="font-weight: 700; color: #ffffff; margin-bottom: 6px;">📋 訓練調控處方建議（運動生理學系統評語）：</div>
+            <div style="background: {t['surface_soft']}; border: 1px solid {t['border']}; border-left: 4px solid {t['zone_1']}; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 0.92rem; line-height: 1.7; color: {t['ink_secondary']};">
+                <div style="font-weight: 700; color: {t['ink_primary']}; margin-bottom: 6px;">訓練調控處方建議（運動生理學系統評語）：</div>
                 {f_rx}
             </div>
 
-            <div style="font-size: 0.8rem; color: #94a3b8; font-style: italic;">
-                📌 <strong>科學判定規範：</strong>依據 Okawara et al. (2022) 與 Takemoto et al. (2026) 研究，疲勞的核心特徵為動力學曲線「左移／提前上升」而非單一絕對濃度；唯有變動幅度超越個體量測誤差界線（MDC₉₅）才判定為真實生理動態位移。
+            <div style="font-size: 0.8rem; color: {t['ink_muted']};">
+                <strong>科學判定規範：</strong>依據 Okawara et al. (2022) 與 Takemoto et al. (2026) 研究，疲勞的核心特徵為動力學曲線「左移／提前上升」而非單一絕對濃度；唯有變動幅度超越個體量測誤差界線（MDC₉₅）才判定為真實生理動態位移。
             </div>
         </div>
         """
 
     safe_athlete = html.escape(str(athlete))
-    source_banner_html = f"""<div style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #34d399; padding: 10px 16px; border-radius: 10px; font-size: 0.88rem; margin-bottom: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px;"><span>✅</span> <span><strong>【個人專屬紀錄】</strong>已成功連結運動員 <strong>{safe_athlete}</strong> 之個人雲端真實訓練數據庫（包含關鍵乳酸測驗與日常背景運動）。</span></div>"""
+    source_banner_html = f"""<div style="background: {t['zone_1_tint']}; border: 1px solid {t['zone_1']}; color: {t['ink_primary']}; padding: 10px 16px; border-radius: 10px; font-size: 0.88rem; margin-bottom: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px;"><span style="color: {t['zone_1']}; font-weight: 800;">●</span> <span><strong>【個人專屬紀錄】</strong>已成功連結運動員 <strong class="mono">{safe_athlete}</strong> 之個人雲端真實訓練數據庫（包含關鍵乳酸測驗與日常背景運動）。</span></div>"""
 
     # 圖表資料準備
     dates_labels = [s["date"] for s in sessions]
@@ -200,13 +196,13 @@ def render_modern_html_report(report_data):
     if has_full_power:
         secondary_intensity = powers
         secondary_label = "平均功率 (W)"
-        secondary_color = "#00f2fe"
+        secondary_color = cp["power"]
         chart_title_metric = "平均功率"
         chart_subtitle = "縱向汗乳酸 vs 平均功率 (W) 代謝經濟性對照"
     else:
         secondary_intensity = hrs
         secondary_label = "平均心率 (bpm)"
-        secondary_color = "#ff5252"
+        secondary_color = cp["hr"]
         chart_title_metric = "平均心率"
         chart_subtitle = "縱向汗乳酸 vs 平均心率 (bpm) 對照（功率缺失，直接用心率畫線比較）"
 
@@ -227,20 +223,20 @@ def render_modern_html_report(report_data):
     counts = metrics.get("sport_counts", {})
     
     if sport_filter == "cycling" or (sport_filter != "all" and metrics.get("is_pure_cycling")):
-        sport_scope_badge = "<span style='display:inline-flex; align-items:center; background:rgba(0,242,254,0.12); border:1px solid rgba(0,242,254,0.3); color:#00f2fe; padding:4px 12px; border-radius:999px; font-size:0.8rem; font-weight:700;'>🚲 自行車專項分析</span>"
+        sport_scope_badge = f"<span style='display:inline-flex; align-items:center; background:{t['zone_2_tint']}; border:1px solid {t['zone_2']}; color:{t['zone_2']}; padding:4px 12px; border-radius:6px; font-size:0.78rem; font-weight:700;'>自行車專項分析</span>"
     elif sport_filter == "running" or (sport_filter != "all" and metrics.get("is_pure_running")):
-        sport_scope_badge = "<span style='display:inline-flex; align-items:center; background:rgba(255,82,82,0.12); border:1px solid rgba(255,82,82,0.3); color:#ff5252; padding:4px 12px; border-radius:999px; font-size:0.8rem; font-weight:700;'>🏃 跑步專項分析</span>"
+        sport_scope_badge = f"<span style='display:inline-flex; align-items:center; background:{t['zone_4_tint']}; border:1px solid {t['zone_4']}; color:{t['zone_4']}; padding:4px 12px; border-radius:6px; font-size:0.78rem; font-weight:700;'>跑步專項分析</span>"
     else:
         c_items = []
         if counts.get('cycling', 0) > 0:
-            c_items.append(f"🚲 騎行 {counts.get('cycling')} 場")
+            c_items.append(f"騎行 {counts.get('cycling')} 場")
         if counts.get('running', 0) > 0:
-            c_items.append(f"🏃 跑步 {counts.get('running')} 場")
+            c_items.append(f"跑步 {counts.get('running')} 場")
         for k, v in counts.items():
             if k not in ['cycling', 'running'] and v > 0:
-                c_items.append(f"🏅 {k} {v} 場")
+                c_items.append(f"{k} {v} 場")
         detail_desc = f" ({' / '.join(c_items)})" if c_items else ""
-        sport_scope_badge = f"<span style='display:inline-flex; align-items:center; background:rgba(255,171,0,0.12); border:1px solid rgba(255,171,0,0.3); color:#ffab00; padding:4px 12px; border-radius:999px; font-size:0.8rem; font-weight:700;'>🌐 全部專項 (綜合交叉分析){detail_desc}</span>"
+        sport_scope_badge = f"<span style='display:inline-flex; align-items:center; background:{t['accent_tint']}; border:1px solid {t['accent']}; color:{t['accent']}; padding:4px 12px; border-radius:6px; font-size:0.78rem; font-weight:700;'>全部專項 (綜合交叉分析){detail_desc}</span>"
 
     # 處方階段 HTML
     phases_html = ""
@@ -250,10 +246,10 @@ def render_modern_html_report(report_data):
             <div class="phase-header">
                 <span class="phase-step">PHASE 0{idx+1}</span>
                 <span class="phase-name">{p.get('phase', '')}</span>
-                <span class="phase-dur">⏱️ {p.get('duration', '')}</span>
+                <span class="phase-dur mono">{p.get('duration', '')}</span>
             </div>
-            <div class="phase-intensity">🎯 <strong>目標強度：</strong>{p.get('intensity', '')}</div>
-            <div class="phase-focus">💡 <strong>生理焦點：</strong>{p.get('focus', '')}</div>
+            <div class="phase-intensity"><strong>目標強度：</strong>{p.get('intensity', '')}</div>
+            <div class="phase-focus"><strong>生理焦點：</strong>{p.get('focus', '')}</div>
         </div>
         """
 
@@ -263,48 +259,47 @@ def render_modern_html_report(report_data):
         is_icu = s.get('source') == 'intervals_icu'
         has_la = (s.get('avg_lactate', 0) > 0) or (len(s.get('lactate_readings', [])) > 0)
         
-        eff_str = f"{s.get('metabolic_efficiency', 0)} {s.get('efficiency_unit', '')}" if (s.get('metabolic_efficiency') is not None and s.get('metabolic_efficiency', 0) > 0) else "<span style='color:#64748b;'>—</span>"
+        eff_str = f"{s.get('metabolic_efficiency', 0)} {s.get('efficiency_unit', '')}" if (s.get('metabolic_efficiency') is not None and s.get('metabolic_efficiency', 0) > 0) else f"<span style='color:{t['ink_muted']};'>—</span>"
         pwr_val = float(s.get('avg_power', 0)) if s.get('avg_power') is not None else 0.0
-        pwr_str = f"{pwr_val:.1f} W" if pwr_val > 0 else "<span style='color:#64748b;'>—</span>"
-        hr_str = f"{s.get('avg_hr', 0)} bpm" if s.get('avg_hr', 0) > 0 else "<span style='color:#64748b;'>—</span>"
+        pwr_str = f"{pwr_val:.1f} W" if pwr_val > 0 else f"<span style='color:{t['ink_muted']};'>—</span>"
+        hr_str = f"{s.get('avg_hr', 0)} bpm" if s.get('avg_hr', 0) > 0 else f"<span style='color:{t['ink_muted']};'>—</span>"
         intv_badge = f"<span class='intv-pill'>{s.get('interval_desc')}</span>"
-        sport_disp = s.get('sport_display', '🏅 運動')
-        sport_color = s.get('sport_color', '#ffab00')
-        sub_info = f"<br><span style='font-size:0.68rem; color:#94a3b8;'>{s.get('sub_sport', '')}</span>" if s.get('sub_sport') and s.get('sub_sport') != 'generic' else ""
+        sport_disp = s.get('sport_display', '運動')
+        sub_info = f"<br><span style='font-size:0.68rem; color:{t['ink_muted']};'>{s.get('sub_sport', '')}</span>" if s.get('sub_sport') and s.get('sub_sport') != 'generic' else ""
         
         # 標註手錶日常訓練來源
-        source_badge = "<br><span style='font-size:0.68rem; color:#38bdf8; background:rgba(56,189,248,0.12); padding:1px 6px; border-radius:4px;'>⌚ 手錶日常</span>" if is_icu else ""
-        sport_badge = f"<span style='display:inline-block; padding:2px 8px; border-radius:10px; font-size:0.75rem; font-weight:700; background:rgba(255,255,255,0.06); color:{sport_color}'>{sport_disp}{sub_info}</span>{source_badge}"
+        source_badge = f"<br><span style='font-size:0.68rem; color:{t['navy']}; background:{t['navy_tint']}; padding:1px 6px; border-radius:4px;'>手錶日常</span>" if is_icu else ""
+        sport_badge = f"<span style='display:inline-block; padding:2px 8px; border-radius:6px; font-size:0.75rem; font-weight:700; background:{t['surface_soft']}; border:1px solid {t['border']}; color:{t['ink_primary']}'>{sport_disp}{sub_info}</span>{source_badge}"
         
         hrv_val = s.get('hrv')
         rhr_val = s.get('resting_hr')
         if hrv_val and hrv_val > 0:
-            rhr_txt = f"<br><span style='font-size:0.72rem; color:#94a3b8;'>靜息 {int(rhr_val)} bpm</span>" if (rhr_val and rhr_val > 0) else ""
-            hrv_html = f"<span style='color: #a78bfa; font-weight: 700;'>{hrv_val} ms</span>{rhr_txt}"
+            rhr_txt = f"<br><span style='font-size:0.72rem; color:{t['ink_muted']};'>靜息 {int(rhr_val)} bpm</span>" if (rhr_val and rhr_val > 0) else ""
+            hrv_html = f"<span style='color: {t['glucose']}; font-weight: 700;'>{hrv_val} ms</span>{rhr_txt}"
         else:
-            hrv_html = "<span style='color:#64748b; font-size:0.8rem;'>—</span>"
+            hrv_html = f"<span style='color:{t['ink_muted']}; font-size:0.8rem;'>—</span>"
 
         if has_la:
-            avg_la_html = f"<span style='color: #ffab00; font-weight: 700;'>{s.get('avg_lactate')}</span>"
-            max_la_html = f"<span style='color: #2979ff; font-weight: 700;'>{s.get('max_lactate')}</span>"
+            avg_la_html = f"<span style='color: {t['accent']}; font-weight: 700;'>{s.get('avg_lactate')}</span>"
+            max_la_html = f"<span style='color: {t['navy']}; font-weight: 700;'>{s.get('max_lactate')}</span>"
         else:
-            avg_la_html = "<span style='color:#64748b; font-size:0.8rem;'>未採樣</span>"
-            max_la_html = "<span style='color:#64748b; font-size:0.8rem;'>未採樣</span>"
+            avg_la_html = f"<span style='color:{t['ink_muted']}; font-size:0.8rem;'>未採樣</span>"
+            max_la_html = f"<span style='color:{t['ink_muted']}; font-size:0.8rem;'>未採樣</span>"
 
         table_rows_html += f"""
         <tr>
-            <td style="font-weight: 700; color: #ffffff;">{s.get('date')}</td>
+            <td class="mono" style="font-weight: 700; color: {t['ink_primary']};">{s.get('date')}</td>
             <td>{intv_badge}</td>
             <td>{sport_badge}</td>
             <td><span class="type-pill">{s.get('type')}</span></td>
             <td class="num">{s.get('duration_min')} 分</td>
-            <td class="num" style="color: #00f2fe; font-weight: 600;">{pwr_str}</td>
-            <td class="num" style="color: #ff5252; font-weight: 600;">{hr_str}</td>
+            <td class="num" style="color: {cp['power']}; font-weight: 600;">{pwr_str}</td>
+            <td class="num" style="color: {cp['hr']}; font-weight: 600;">{hr_str}</td>
             <td class="num">{avg_la_html}</td>
             <td class="num">{max_la_html}</td>
-            <td class="num" style="color: #00e676; font-weight: 700;">{eff_str}</td>
+            <td class="num" style="color: {t['zone_1']}; font-weight: 700;">{eff_str}</td>
             <td class="num">{hrv_html}</td>
-            <td class="num" style="color: #64b5f6;">{s.get('calculated_load')}</td>
+            <td class="num" style="color: {t['navy']};">{s.get('calculated_load')}</td>
         </tr>
         """
 
@@ -315,8 +310,8 @@ def render_modern_html_report(report_data):
         delta_str = f"{'+' if (d_pct or 0) > 0 else ''}{d_pct}%" if d_pct is not None else "持平"
         hrv_kpi_card_html = f"""
             <div class="kpi-card">
-                <div class="kpi-label">💓 自律神經恢復基準 (HRV)</div>
-                <div class="kpi-value" style="color: #a78bfa;">{metrics.get('latest_hrv', '—')} <span style="font-size: 1rem; color: var(--text-secondary);">ms</span></div>
+                <div class="kpi-label">自律神經恢復基準 (HRV)</div>
+                <div class="kpi-value" style="color: {t['glucose']};">{metrics.get('latest_hrv', '—')} <span style="font-size: 1rem; color: {t['ink_secondary']};">ms</span></div>
                 <div class="kpi-sub">週期基準 {metrics.get('hrv_baseline')} ms（偏離 {delta_str}），靜息心率 {metrics.get('rhr_baseline')} bpm</div>
             </div>
         """
@@ -341,7 +336,23 @@ def render_modern_html_report(report_data):
         </div>
         """
 
-    html = f"""<!DOCTYPE html>
+    # Recovery pill color mapped to DESIGN.md desaturated tokens
+    raw_state_col = str(metrics.get("state_color") or "").lower()
+    if any(k in raw_state_col for k in ["ff5252", "ef4444", "f43f5e", "b84435"]):
+        state_badge_color = t["zone_4"]
+    elif any(k in raw_state_col for k in ["00e676", "10b981", "34d399", "3a7d6c"]):
+        state_badge_color = t["zone_1"]
+    elif any(k in raw_state_col for k in ["ffab00", "f59e0b", "fbbf24", "c87d28"]):
+        state_badge_color = t["accent"]
+    else:
+        state_badge_color = t["navy"]
+
+    trend_bar_bg = "rgba(217, 146, 59, 0.72)" if is_dark else "rgba(200, 125, 40, 0.78)"
+    trend_max_color = cp["power"]
+    chart_grid = cp["grid_color"]
+    chart_tick = cp["tick_color"]
+
+    html_out = f"""<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
@@ -349,37 +360,43 @@ def render_modern_html_report(report_data):
     <title>{athlete}：{ai.get('report_title', '汗乳酸運動生理週期分析與處方報告')}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700;800&family=Geist:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
     <style>
         :root {{
-            --bg-base: #090d16;
-            --bg-card: rgba(18, 24, 38, 0.75);
-            --bg-card-hover: rgba(25, 33, 52, 0.85);
-            --border: rgba(255, 255, 255, 0.08);
-            --border-highlight: rgba(0, 242, 254, 0.3);
-            --neon-cyan: #00f2fe;
-            --neon-blue: #4facfe;
-            --neon-emerald: #00e676;
-            --neon-amber: #ffab00;
-            --neon-crimson: #ff5252;
-            --text-primary: #f1f5f9;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
+            --bg-base: {t['canvas']};
+            --bg-card: {t['surface']};
+            --bg-card-soft: {t['surface_soft']};
+            --border: {t['border']};
+            --border-strong: {t['border_strong']};
+            --accent: {t['accent']};
+            --accent-tint: {t['accent_tint']};
+            --navy: {t['navy']};
+            --navy-tint: {t['navy_tint']};
+            --zone-1: {t['zone_1']};
+            --zone-1-tint: {t['zone_1_tint']};
+            --zone-4: {t['zone_4']};
+            --text-primary: {t['ink_primary']};
+            --text-secondary: {t['ink_secondary']};
+            --text-muted: {t['ink_muted']};
         }}
         * {{
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+            scrollbar-color: var(--border-strong) transparent;
             scrollbar-width: thin;
         }}
         body {{
             background-color: var(--bg-base);
             color: var(--text-primary);
-            font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+            font-family: {cp['font_family']};
             line-height: 1.6;
-            padding: 30px 16px 80px;
+            padding: 32px 16px 72px;
+        }}
+        .mono {{
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
         }}
         .container {{
             max-width: 1180px;
@@ -388,60 +405,59 @@ def render_modern_html_report(report_data):
 
         /* Header */
         header {{
-            background: linear-gradient(180deg, rgba(30, 41, 59, 0.4) 0%, rgba(15, 23, 42, 0.2) 100%);
+            background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 32px 36px;
-            margin-bottom: 28px;
+            border-radius: 16px;
+            padding: 28px 32px;
+            margin-bottom: 24px;
             position: relative;
             overflow: hidden;
-            backdrop-filter: blur(12px);
+            box-shadow: {t['card_shadow']};
         }}
         header::before {{
             content: '';
             position: absolute;
-            top: 0; left: 0; right: 0; height: 3px;
-            background: linear-gradient(90deg, var(--neon-cyan), var(--neon-emerald), var(--neon-amber));
+            top: 0; left: 0; right: 0; height: 4px;
+            background: linear-gradient(90deg, var(--navy) 0%, var(--navy) 72%, var(--accent) 72%, var(--accent) 100%);
         }}
         .top-meta {{
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 16px;
+            gap: 12px;
             margin-bottom: 12px;
         }}
         .athlete-tag {{
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            background: rgba(0, 242, 254, 0.1);
-            border: 1px solid rgba(0, 242, 254, 0.25);
-            padding: 6px 14px;
-            border-radius: 999px;
-            font-size: 0.85rem;
+            background: var(--navy-tint);
+            border: 1px solid var(--border-strong);
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.82rem;
             font-weight: 600;
-            color: var(--neon-cyan);
-            letter-spacing: 0.5px;
+            color: var(--text-primary);
         }}
         .recovery-pill {{
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 6px 16px;
-            border-radius: 999px;
-            font-size: 0.85rem;
+            padding: 5px 14px;
+            border-radius: 6px;
+            font-size: 0.82rem;
             font-weight: 700;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid {metrics.get('state_color')};
-            color: {metrics.get('state_color')};
+            background: var(--bg-card-soft);
+            border: 1px solid {state_badge_color};
+            color: {state_badge_color};
         }}
         h1 {{
-            font-size: 2.1rem;
+            font-size: clamp(1.6rem, 2.8vw, 2.15rem);
             font-weight: 800;
-            color: #ffffff;
-            letter-spacing: -0.5px;
-            margin-bottom: 8px;
+            color: var(--text-primary);
+            letter-spacing: -0.025em;
+            margin-bottom: 6px;
             text-wrap: balance;
         }}
         .subtitle {{
@@ -452,145 +468,152 @@ def render_modern_html_report(report_data):
         .summary-banner {{
             margin-top: 18px;
             padding: 14px 18px;
-            background: rgba(0, 230, 118, 0.08);
-            border-left: 4px solid var(--neon-emerald);
+            background: var(--bg-card-soft);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--zone-1);
             border-radius: 8px;
-            font-size: 0.95rem;
-            color: #e2e8f0;
+            font-size: 0.94rem;
+            color: var(--text-primary);
             font-weight: 500;
-            line-height: 1.6;
+            line-height: 1.65;
             text-wrap: pretty;
         }}
 
         /* Hero KPIs */
         .kpi-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 16px;
-            margin-bottom: 28px;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
         }}
         .kpi-card {{
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 22px;
-            backdrop-filter: blur(10px);
-            transition: all 0.2s ease;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: {t['card_shadow']};
+            transition: border-color 160ms ease, transform 160ms ease;
         }}
         .kpi-card:hover {{
-            background: var(--bg-card-hover);
-            border-color: var(--border-highlight);
-            transform: translateY(-2px);
+            border-color: var(--accent);
+            transform: translateY(-1px);
         }}
         .kpi-label {{
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            letter-spacing: 0.08em;
             color: var(--text-muted);
             margin-bottom: 6px;
             font-weight: 600;
             text-wrap: balance;
         }}
         .kpi-value {{
-            font-size: 1.9rem;
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
+            font-size: 1.75rem;
             font-weight: 800;
-            color: #ffffff;
-            line-height: 1.2;
+            color: var(--text-primary);
+            line-height: 1.15;
             margin-bottom: 4px;
         }}
         .kpi-sub {{
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             color: var(--text-secondary);
         }}
 
         /* Next Workout Prescription Card */
         .rx-card {{
-            background: linear-gradient(135deg, rgba(20, 30, 48, 0.95) 0%, rgba(10, 20, 35, 0.95) 100%);
-            border: 2px solid var(--neon-cyan);
-            box-shadow: 0 0 30px rgba(0, 242, 254, 0.15);
-            border-radius: 20px;
-            padding: 32px;
-            margin-bottom: 32px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-top: 4px solid var(--accent);
+            box-shadow: {t['card_shadow']};
+            border-radius: 16px;
+            padding: 28px;
+            margin-bottom: 28px;
             position: relative;
         }}
         .rx-badge {{
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: linear-gradient(90deg, #ff0844, #ffb199);
-            color: #ffffff;
-            font-size: 0.75rem;
+            background: var(--accent);
+            color: #FFFFFF;
+            font-size: 0.72rem;
             font-weight: 800;
             text-transform: uppercase;
-            letter-spacing: 1.5px;
-            padding: 4px 12px;
+            letter-spacing: 0.08em;
+            padding: 4px 10px;
             border-radius: 6px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }}
         .rx-title {{
-            font-size: 1.7rem;
+            font-size: 1.55rem;
             font-weight: 800;
-            color: #ffffff;
+            color: var(--text-primary);
             margin-bottom: 6px;
             text-wrap: balance;
         }}
         .rx-meta-row {{
             display: flex;
             flex-wrap: wrap;
-            gap: 16px;
-            margin: 18px 0 24px;
+            gap: 12px;
+            margin: 16px 0 22px;
             padding-bottom: 18px;
             border-bottom: 1px solid var(--border);
         }}
         .rx-meta-item {{
             flex: 1;
             min-width: 160px;
-            background: rgba(255, 255, 255, 0.03);
-            border-radius: 12px;
+            background: var(--bg-card-soft);
+            border-radius: 10px;
             padding: 12px 16px;
-            border: 1px solid rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
         }}
         .rx-meta-label {{
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: var(--text-muted);
             text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-weight: 600;
             margin-bottom: 4px;
         }}
         .rx-meta-val {{
-            font-size: 1.05rem;
+            font-size: 1rem;
             font-weight: 700;
-            color: var(--neon-cyan);
+            color: var(--text-primary);
         }}
         .phase-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
             gap: 14px;
-            margin: 20px 0;
+            margin: 16px 0;
         }}
         .phase-card {{
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 14px;
+            background: var(--bg-card-soft);
+            border: 1px solid var(--border);
+            border-radius: 12px;
             padding: 16px;
         }}
         .phase-header {{
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
             margin-bottom: 10px;
         }}
         .phase-step {{
+            font-family: {cp['mono_family']};
             font-size: 0.7rem;
             font-weight: 800;
-            color: var(--neon-cyan);
-            background: rgba(0, 242, 254, 0.1);
+            color: #FFFFFF;
+            background: var(--navy);
             padding: 2px 8px;
-            border-radius: 4px;
+            border-radius: 5px;
         }}
         .phase-name {{
             font-weight: 700;
             font-size: 0.95rem;
-            color: #ffffff;
+            color: var(--text-primary);
         }}
         .phase-dur {{
             font-size: 0.8rem;
@@ -598,7 +621,7 @@ def render_modern_html_report(report_data):
         }}
         .phase-intensity {{
             font-size: 0.85rem;
-            color: #e2e8f0;
+            color: var(--text-primary);
             margin-bottom: 6px;
         }}
         .phase-focus {{
@@ -606,42 +629,40 @@ def render_modern_html_report(report_data):
             color: var(--text-secondary);
         }}
         .rx-rationale {{
-            background: rgba(0, 242, 254, 0.05);
-            border-left: 3px solid var(--neon-cyan);
+            background: var(--bg-card-soft);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent);
             padding: 14px 18px;
             border-radius: 8px;
             font-size: 0.9rem;
-            color: #cbd5e1;
-            margin-top: 18px;
-            line-height: 1.6;
+            color: var(--text-secondary);
+            margin-top: 16px;
+            line-height: 1.65;
         }}
 
         /* Analysis Sections */
         .section-box {{
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 18px;
-            padding: 28px;
-            margin-bottom: 28px;
-            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 26px;
+            margin-bottom: 24px;
+            box-shadow: {t['card_shadow']};
         }}
         .section-header {{
             display: flex;
             align-items: center;
-            gap: 12px;
-            margin-bottom: 18px;
-        }}
-        .section-icon {{
-            font-size: 1.4rem;
+            gap: 10px;
+            margin-bottom: 16px;
         }}
         .section-title {{
-            font-size: 1.3rem;
+            font-size: 1.2rem;
             font-weight: 700;
-            color: #ffffff;
+            color: var(--text-primary);
         }}
         .prose {{
             font-size: 0.95rem;
-            color: #cbd5e1;
+            color: var(--text-secondary);
             line-height: 1.75;
             margin-bottom: 16px;
         }}
@@ -649,26 +670,30 @@ def render_modern_html_report(report_data):
         /* Hero Insights Horizontal Grid */
         .insights-bar {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
             gap: 12px;
-            margin: 20px 0;
+            margin: 18px 0 24px;
         }}
         .insight-pill {{
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.07);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
             border-radius: 12px;
             padding: 14px 18px;
+            box-shadow: {t['card_shadow']};
         }}
         .insight-label {{
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: var(--text-muted);
             text-transform: uppercase;
+            letter-spacing: 0.06em;
             font-weight: 600;
         }}
         .insight-val {{
-            font-size: 1.25rem;
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
+            font-size: 1.2rem;
             font-weight: 800;
-            color: var(--neon-emerald);
+            color: var(--zone-1);
             margin: 4px 0 2px;
         }}
         .insight-desc {{
@@ -680,8 +705,8 @@ def render_modern_html_report(report_data):
         .charts-row {{
             display: grid;
             grid-template-columns: 2fr 1fr;
-            gap: 20px;
-            margin-bottom: 28px;
+            gap: 18px;
+            margin-bottom: 24px;
         }}
         @media (max-width: 900px) {{
             .charts-row {{ grid-template-columns: 1fr; }}
@@ -689,17 +714,20 @@ def render_modern_html_report(report_data):
         .chart-card {{
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 18px;
-            padding: 24px;
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: {t['card_shadow']};
         }}
         .chart-title {{
-            font-size: 1.05rem;
+            font-size: 1rem;
             font-weight: 700;
-            color: #ffffff;
-            margin-bottom: 16px;
+            color: var(--text-primary);
+            margin-bottom: 14px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
         }}
         .chart-container {{
             position: relative;
@@ -713,49 +741,57 @@ def render_modern_html_report(report_data):
             border-collapse: collapse;
             font-size: 0.88rem;
             margin-top: 12px;
+            font-variant-numeric: tabular-nums;
         }}
         th, td {{
-            padding: 12px 14px;
+            padding: 11px 14px;
             text-align: left;
             border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
         }}
         th {{
             color: var(--text-muted);
             font-weight: 600;
             text-transform: uppercase;
-            font-size: 0.75rem;
-            letter-spacing: 0.5px;
-            background: rgba(255, 255, 255, 0.02);
+            font-size: 0.72rem;
+            letter-spacing: 0.06em;
+            background: var(--bg-card-soft);
         }}
-        td.num, th.num {{ text-align: right; }}
+        td.num, th.num {{
+            text-align: right;
+            font-family: {cp['mono_family']};
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }}
         tr:hover td {{
-            background: rgba(255, 255, 255, 0.03);
+            background: var(--bg-card-soft);
         }}
         .type-pill {{
             font-size: 0.75rem;
-            background: rgba(255, 255, 255, 0.06);
+            background: var(--bg-card-soft);
+            border: 1px solid var(--border);
             padding: 3px 8px;
             border-radius: 6px;
-            color: #e2e8f0;
+            color: var(--text-secondary);
         }}
         .intv-pill {{
             font-size: 0.75rem;
-            background: rgba(0, 242, 254, 0.1);
-            color: var(--neon-cyan);
-            border: 1px solid rgba(0, 242, 254, 0.2);
+            background: var(--navy-tint);
+            color: var(--navy);
+            border: 1px solid var(--border-strong);
             padding: 2px 8px;
-            border-radius: 4px;
+            border-radius: 5px;
             font-weight: 600;
         }}
 
         /* Footer */
         footer {{
-            margin-top: 50px;
+            margin-top: 40px;
             text-align: center;
             color: var(--text-muted);
             font-size: 0.8rem;
             border-top: 1px solid var(--border);
-            padding-top: 24px;
+            padding-top: 22px;
         }}
     </style>
 </head>
@@ -766,38 +802,38 @@ def render_modern_html_report(report_data):
             {source_banner_html}
             <div class="top-meta">
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <div class="athlete-tag">💧 汗乳酸動態監控 &nbsp;|&nbsp; 選手：{athlete} &nbsp;|&nbsp; 週期：{metrics.get('period_start')} – {metrics.get('period_end')}</div>
+                    <div class="athlete-tag">汗乳酸動態監控 &nbsp;|&nbsp; 選手：{athlete} &nbsp;|&nbsp; 週期：<span class="mono">{metrics.get('period_start')} – {metrics.get('period_end')}</span></div>
                     {sport_scope_badge}
                 </div>
                 <div class="recovery-pill">● {metrics.get('recovery_state')}</div>
             </div>
-            <h1>💧 {ai.get('report_title', '汗乳酸運動生理週期分析與處方報告')}</h1>
+            <h1>{ai.get('report_title', '汗乳酸運動生理週期分析與處方報告')}</h1>
             <div class="subtitle">以非侵入式汗乳酸動力學 (Sweat Lactate)、跨期實際間隔天數與輸出負荷（功率/心率）對比為核心之運動科學診斷</div>
             <div class="summary-banner">
-                💡 <strong>週期核心生理洞察：</strong>{ai.get('athlete_summary_tag', '汗乳酸代謝經濟性突破')} &nbsp;—&nbsp; {metrics.get('recommended_action')}
+                <strong>週期核心生理洞察：</strong>{ai.get('athlete_summary_tag', '汗乳酸代謝經濟性突破')} &nbsp;—&nbsp; {metrics.get('recommended_action')}
             </div>
         </header>
 
         <!-- Hero KPIs -->
         <div class="kpi-grid">
             <div class="kpi-card">
-                <div class="kpi-label">⏱️ 週期實際跨度與訓練量</div>
-                <div class="kpi-value" style="color: var(--neon-cyan);">{metrics.get('total_hours')} <span style="font-size: 1rem; color: var(--text-secondary);">小時</span></div>
+                <div class="kpi-label">週期實際跨度與訓練量</div>
+                <div class="kpi-value" style="color: {t['navy']};">{metrics.get('total_hours')} <span style="font-size: 1rem; color: {t['ink_secondary']};">小時</span></div>
                 <div class="kpi-sub">跨越 {metrics.get('time_span_days')} 天，共 {metrics.get('session_count')} 場實際訓練</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">💧 汗乳酸動態範圍</div>
-                <div class="kpi-value" style="color: var(--neon-amber);">{metrics.get('min_sweat_lactate')} ~ {metrics.get('peak_sweat_lactate')} <span style="font-size: 0.95rem; color: var(--text-secondary);">mM</span></div>
+                <div class="kpi-label">汗乳酸動態範圍</div>
+                <div class="kpi-value" style="color: {t['accent']};">{metrics.get('min_sweat_lactate')} ~ {metrics.get('peak_sweat_lactate')} <span style="font-size: 0.95rem; color: {t['ink_secondary']};">mM</span></div>
                 <div class="kpi-sub">平均濃度 {metrics.get('avg_sweat_lactate')} mM（非血乳酸標準）</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">📈 輸出/汗乳酸代謝經濟性</div>
-                <div class="kpi-value" style="color: var(--neon-emerald);">{'+' if metrics.get('efficiency_delta_pct', 0) > 0 else ''}{metrics.get('efficiency_delta_pct', 0)}%</div>
+                <div class="kpi-label">輸出 / 汗乳酸代謝經濟性</div>
+                <div class="kpi-value" style="color: {t['zone_1']};">{'+' if metrics.get('efficiency_delta_pct', 0) > 0 else ''}{metrics.get('efficiency_delta_pct', 0)}%</div>
                 <div class="kpi-sub">最新輸出效率：{metrics.get('latest_efficiency')} {metrics.get('efficiency_unit')}</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">⚡ 汗乳酸加權累積負荷</div>
-                <div class="kpi-value" style="color: #64b5f6;">{metrics.get('total_sweat_load')} <span style="font-size: 1rem; color: var(--text-secondary);">分</span></div>
+                <div class="kpi-label">汗乳酸加權累積負荷</div>
+                <div class="kpi-value" style="color: {t['ink_primary']};">{metrics.get('total_sweat_load')} <span style="font-size: 1rem; color: {t['ink_secondary']};">分</span></div>
                 <div class="kpi-sub">距上一場隔 {metrics.get('days_since_prior', 0)} 天休整</div>
             </div>
             {hrv_kpi_card_html}
@@ -808,39 +844,39 @@ def render_modern_html_report(report_data):
             {hero_cards_html}
         </div>
 
-        <!-- 🔥 NEXT WORKOUT PROTOCOL (下一次運動處方卡片) -->
+        <!-- NEXT WORKOUT PROTOCOL -->
         <div class="rx-card">
-            <div class="rx-badge">⚡ NEXT WORKOUT PROTOCOL ・ 下一次訓練處方</div>
+            <div class="rx-badge">NEXT WORKOUT PROTOCOL · 下一次訓練處方</div>
             <div class="rx-title">{rx.get('workout_code', 'SWEAT-RX')} : {rx.get('workout_name', '汗乳酸巡航處方')}</div>
             
             <div class="rx-meta-row">
                 <div class="rx-meta-item">
-                    <div class="rx-meta-label">🎯 汗乳酸目標控制</div>
-                    <div class="rx-meta-val" style="color: var(--neon-amber); font-size: 0.95rem;">{rx.get('target_lactate_limit', '維持於個人低汗乳酸基準線')}</div>
+                    <div class="rx-meta-label">汗乳酸目標控制</div>
+                    <div class="rx-meta-val" style="color: {t['accent']}; font-size: 0.95rem;">{rx.get('target_lactate_limit', '維持於個人低汗乳酸基準線')}</div>
                 </div>
                 <div class="rx-meta-item">
-                    <div class="rx-meta-label">⏱️ 目標時長</div>
-                    <div class="rx-meta-val">{rx.get('target_duration_min', 40)} 分鐘</div>
+                    <div class="rx-meta-label">目標時長</div>
+                    <div class="rx-meta-val mono">{rx.get('target_duration_min', 40)} 分鐘</div>
                 </div>
                 <div class="rx-meta-item">
-                    <div class="rx-meta-label">⚡ 強度指引 (心率/功率)</div>
+                    <div class="rx-meta-label">強度指引 (心率/功率)</div>
                     <div class="rx-meta-val" style="font-size: 0.95rem;">{rx.get('target_intensity', 'Zone 1-2')}</div>
                 </div>
                 <div class="rx-meta-item">
-                    <div class="rx-meta-label">🏃 建議項目與休整時程</div>
-                    <div class="rx-meta-val" style="font-size: 0.95rem; color: var(--neon-emerald);">{rx.get('sport_type', '耐力運動')} ({rx.get('recommended_date', '次日')})</div>
+                    <div class="rx-meta-label">建議項目與休整時程</div>
+                    <div class="rx-meta-val" style="font-size: 0.95rem; color: {t['zone_1']};">{rx.get('sport_type', '耐力運動')} ({rx.get('recommended_date', '次日')})</div>
                 </div>
             </div>
 
-            <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px;">
-                📋 課表結構與階段指引 (Protocol Phases)
+            <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px;">
+                課表結構與階段指引 (Protocol Phases)
             </div>
             <div class="phase-grid">
                 {phases_html}
             </div>
 
             <div class="rx-rationale">
-                <strong>🧬 運動生理學處方依據：</strong>{rx.get('physiological_rationale', '')}
+                <strong>運動生理學處方依據：</strong>{rx.get('physiological_rationale', '')}
             </div>
         </div>
         
@@ -849,21 +885,19 @@ def render_modern_html_report(report_data):
         <!-- Deep Physiological Insights -->
         <div class="section-box">
             <div class="section-header">
-                <span class="section-icon">🔬</span>
                 <span class="section-title">一、汗乳酸動力學與輸出負荷對照評析</span>
-                {f'<span style="background: rgba(0, 242, 254, 0.15); border: 1px solid rgba(0, 242, 254, 0.4); color: #00f2fe; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 600; margin-left: 8px;">全歷史長期代謝適應：{long_term_ada.get("adaptation_direction", "穩健")}</span>' if (long_term_ada and long_term_ada.get("has_long_term_history")) else ''}
+                {f'<span style="background: {t["navy_tint"]}; border: 1px solid {t["navy"]}; color: {t["navy"]}; padding: 2px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 600; margin-left: 8px;">全歷史長期代謝適應：{long_term_ada.get("adaptation_direction", "穩健")}</span>' if (long_term_ada and long_term_ada.get("has_long_term_history")) else ''}
             </div>
-            {f'''<div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(0, 242, 254, 0.2); border-left: 4px solid #00f2fe; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 0.88rem; color: #cbd5e1; display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
-                <div>📅 <strong>全歷史跨度：</strong>{long_term_ada.get("history_start_date")} ~ {long_term_ada.get("history_end_date")}（共 {long_term_ada.get("total_historical_tests")} 場汗乳酸測驗，跨越 {long_term_ada.get("history_span_days")} 天）</div>
-                <div>⚡ <strong>長期代謝經濟性變動：</strong><span style="color: {'#00e676' if (long_term_ada.get('efficiency_change_pct', 0) or 0) >= 0 else '#ff5252'}; font-weight: 700;">{'+' if (long_term_ada.get('efficiency_change_pct', 0) or 0) > 0 else ''}{long_term_ada.get('efficiency_change_pct', 0)}% ({long_term_ada.get('efficiency_unit', 'W/mM')})</span></div>
-                <div>💧 <strong>歷史乳酸水平演變：</strong>早期均值 {long_term_ada.get('early_avg_lactate')} mM ➔ 近期均值 {long_term_ada.get('recent_avg_lactate')} mM</div>
+            {f'''<div style="background: {t['surface_soft']}; border: 1px solid {t['border']}; border-left: 4px solid {t['navy']}; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 0.88rem; color: {t['ink_secondary']}; display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
+                <div><strong>全歷史跨度：</strong>{long_term_ada.get("history_start_date")} ~ {long_term_ada.get("history_end_date")}（共 {long_term_ada.get("total_historical_tests")} 場汗乳酸測驗，跨越 {long_term_ada.get("history_span_days")} 天）</div>
+                <div><strong>長期代謝經濟性變動：</strong><span class="mono" style="color: {t['zone_1'] if (long_term_ada.get('efficiency_change_pct', 0) or 0) >= 0 else t['zone_4']}; font-weight: 700;">{'+' if (long_term_ada.get('efficiency_change_pct', 0) or 0) > 0 else ''}{long_term_ada.get('efficiency_change_pct', 0)}% ({long_term_ada.get('efficiency_unit', 'W/mM')})</span></div>
+                <div><strong>歷史乳酸水平演變：</strong>早期均值 {long_term_ada.get('early_avg_lactate')} mM → 近期均值 {long_term_ada.get('recent_avg_lactate')} mM</div>
             </div>''' if (long_term_ada and long_term_ada.get("has_long_term_history")) else ''}
             <div class="prose">
                 {ai.get('lactate_kinetics_analysis', '')}
             </div>
 
             <div class="section-header" style="margin-top: 24px;">
-                <span class="section-icon">⚖️</span>
                 <span class="section-title">二、跨期實際間隔天數與代謝累積負荷平衡</span>
             </div>
             <div class="prose">
@@ -871,10 +905,9 @@ def render_modern_html_report(report_data):
             </div>
 
             <div class="section-header" style="margin-top: 24px;">
-                <span class="section-icon">🩺</span>
-                <span class="section-title">三、教練專業叮嚀 (Recovery & Hydration Tips)</span>
+                <span class="section-title">三、教練專業叮嚀 (Recovery &amp; Hydration Tips)</span>
             </div>
-            <div class="prose" style="color: #93c5fd; background: rgba(59, 130, 246, 0.08); padding: 14px 18px; border-radius: 10px; border-left: 3px solid #3b82f6;">
+            <div class="prose" style="color: {t['ink_primary']}; background: {t['navy_tint']}; padding: 14px 18px; border-radius: 10px; border-left: 3px solid {t['navy']};">
                 {ai.get('coach_pro_tips', '')}
             </div>
         </div>
@@ -883,7 +916,7 @@ def render_modern_html_report(report_data):
         <div class="charts-row">
             <div class="chart-card">
                 <div class="chart-title">
-                    <span>📊 跨期汗乳酸趨勢 vs 運動負荷 ({chart_title_metric})</span>
+                    <span>跨期汗乳酸趨勢 vs 運動負荷 ({chart_title_metric})</span>
                     <span style="font-size: 0.75rem; color: var(--text-muted);">{chart_subtitle}</span>
                 </div>
                 <div class="chart-container">
@@ -892,7 +925,7 @@ def render_modern_html_report(report_data):
             </div>
             <div class="chart-card">
                 <div class="chart-title">
-                    <span>🧭 汗乳酸代謝負荷分佈 (%)</span>
+                    <span>汗乳酸代謝負荷分佈 (%)</span>
                     <span style="font-size: 0.75rem; color: var(--text-muted);">時長佔比</span>
                 </div>
                 <div class="chart-container">
@@ -904,7 +937,6 @@ def render_modern_html_report(report_data):
         <!-- Session Matrix Table -->
         <div class="section-box">
             <div class="section-header">
-                <span class="section-icon">📋</span>
                 <span class="section-title">四、跨期實際訓練場次與汗乳酸數據矩陣</span>
             </div>
             <div style="overflow-x: auto;">
@@ -933,7 +965,7 @@ def render_modern_html_report(report_data):
         </div>
 
         <footer>
-            💧 Powered by Sweat Lactate Kinetics Engine & Firebase AI Logic &nbsp;|&nbsp; LactateCloud Sports System &nbsp;|&nbsp; 報告產出時間：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+            MyLACTATE® Sweat Lactate Kinetics Engine &amp; Firebase AI Logic &nbsp;|&nbsp; LactateCloud Sports System &nbsp;|&nbsp; 報告產出時間：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
         </footer>
     </div>
 
@@ -956,8 +988,8 @@ def render_modern_html_report(report_data):
                         type: 'line',
                         label: '峰值汗乳酸 (mM)',
                         data: maxLa,
-                        borderColor: '#2979ff',
-                        backgroundColor: '#2979ff',
+                        borderColor: '{trend_max_color}',
+                        backgroundColor: '{trend_max_color}',
                         borderWidth: 2,
                         tension: 0.3,
                         pointRadius: 5,
@@ -968,7 +1000,7 @@ def render_modern_html_report(report_data):
                         type: 'bar',
                         label: '平均汗乳酸 (mM)',
                         data: avgLa,
-                        backgroundColor: 'rgba(255, 171, 0, 0.7)',
+                        backgroundColor: '{trend_bar_bg}',
                         borderRadius: 6,
                         yAxisID: 'yLactate'
                     }},
@@ -991,20 +1023,20 @@ def render_modern_html_report(report_data):
                 plugins: {{
                     legend: {{
                         position: 'top',
-                        labels: {{ color: '#94a3b8', boxWidth: 12, font: {{ size: 11 }} }}
+                        labels: {{ color: '{chart_tick}', boxWidth: 12, font: {{ size: 11 }} }}
                     }}
                 }},
                 scales: {{
                     x: {{
-                        grid: {{ color: 'rgba(255, 255, 255, 0.04)' }},
-                        ticks: {{ color: '#94a3b8' }}
+                        grid: {{ color: '{chart_grid}' }},
+                        ticks: {{ color: '{chart_tick}' }}
                     }},
                     yLactate: {{
                         type: 'linear',
                         position: 'left',
-                        title: {{ display: true, text: '汗乳酸 (mM)', color: '#ffab00' }},
-                        grid: {{ color: 'rgba(255, 255, 255, 0.05)' }},
-                        ticks: {{ color: '#ffab00' }}
+                        title: {{ display: true, text: '汗乳酸 (mM)', color: '{t['accent']}' }},
+                        grid: {{ color: '{chart_grid}' }},
+                        ticks: {{ color: '{t['accent']}' }}
                     }},
                     yIntensity: {{
                         type: 'linear',
@@ -1026,9 +1058,9 @@ def render_modern_html_report(report_data):
                 datasets: [{{
                     data: polarValues,
                     backgroundColor: [
-                        '#00e676', // Low
-                        '#ffd600', // Tempo
-                        '#ff5252'  // High
+                        '{t['zone_1']}',
+                        '{t['accent']}',
+                        '{t['zone_4']}'
                     ],
                     borderWidth: 0
                 }}]
@@ -1039,7 +1071,7 @@ def render_modern_html_report(report_data):
                 plugins: {{
                     legend: {{
                         position: 'bottom',
-                        labels: {{ color: '#94a3b8', font: {{ size: 10 }}, boxWidth: 10 }}
+                        labels: {{ color: '{chart_tick}', font: {{ size: 10 }}, boxWidth: 10 }}
                     }}
                 }},
                 cutout: '65%'
@@ -1049,7 +1081,7 @@ def render_modern_html_report(report_data):
 </body>
 </html>
 """
-    return html
+    return html_out
 
 
 def save_report_html(report_data, output_path="modern_weekly_report.html"):

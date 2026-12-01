@@ -14,6 +14,7 @@ import calendar
 import html
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, date
+import mylactate_theme as ml_theme
 
 @st.cache_resource
 def _get_http_session() -> requests.Session:
@@ -986,107 +987,8 @@ def render_activity_calendar(uid: str, token: str, theme: str = "dark", mode: st
             selected_date = f"{v_year:04d}-{v_month:02d}-{today.day:02d}" if (today.year == v_year and today.month == v_month) else f"{v_year:04d}-{v_month:02d}-01"
         st.session_state["cal_selected_date"] = selected_date
 
-    # 3. 雙模式配色設定 (Dark / Light 護眼高對比，全面移除刺眼螢光，乳酸改用水滴💧)
-    is_dark = (str(theme).lower() != "light")
-
-    if not is_dark:
-        # 淺色模式：採用自然中性石板灰底與低飽和水滴藍，徹底告別刺眼與眩光
-        pal = {
-            "bg_nav": "#f8fafc",
-            "bd_nav": "1px solid #e2e8f0",
-            "title_nav": "#1e293b",       # 典雅石板黑灰 (高對比、不刺眼)
-            "btn_bg": "#ffffff",
-            "btn_bd": "1px solid #cbd5e1",
-            "btn_color": "#334155",
-            "stat_bg": "#ffffff",
-            "stat_bd": "1px solid #e2e8f0",
-            "stat_lbl": "#64748b",
-            "stat_fit": "#0f766e",        # 沉著森林青綠
-            "stat_dur": "#475569",        # 沉穩石板灰
-            "stat_la": "#0284c7",         # 沉穩水滴藍 (象徵汗水乳酸)
-            "stat_unbound": "#16a34a",    # 溫潤綠
-            "th_normal": "#64748b",
-            "th_weekend": "#e11d48",
-            "th_bd": "1px solid #e2e8f0",
-            "cell_bg_normal": "#ffffff",
-            "cell_bd_normal": "1px solid #e2e8f0",
-            "cell_num_normal": "#334155",
-            "cell_bg_today": "#fefce8",   # 柔和暖象牙底
-            "cell_bd_today": "2px solid #f59e0b",
-            "cell_num_today": "#b45309",
-            "cell_bg_sel": "#f1f5f9",     # 低飽和石板灰底 (取代刺眼天藍)
-            "cell_bd_sel": "2px solid #334155", # 沉著深灰外框
-            "cell_sh_sel": "box-shadow: 0 1px 3px rgba(0,0,0,0.12);",
-            "cell_num_sel": "#0f172a",
-            "badge_fit_bg": "#ecfdf5",
-            "badge_fit_col": "#047857",
-            "badge_la_bg": "#f0f9ff",     # 輕柔水滴藍
-            "badge_la_col": "#0369a1",
-            "dot_empty": "#cbd5e1",
-            "legend_col": "#64748b",
-            "legend_today_bg": "#fefce8",
-            "legend_today_bd": "#f59e0b",
-            "legend_sel_bg": "#f1f5f9",
-            "legend_sel_bd": "#334155",
-            "card_bg": "#ffffff",
-            "card_bd": "1px solid #e2e8f0",
-            "card_sh": "box-shadow: 0 1px 3px rgba(0,0,0,0.05);",
-            "card_title": "#0f172a",
-            "card_time": "#475569",
-            "card_meta": "#64748b",
-            "card_meta_bold": "#1e293b",
-            "card_bound_la": "#0284c7",   # 水滴藍
-            "card_unbound_la": "#16a34a"
-        }
-    else:
-        # 深色模式：科技暗黑風格
-        pal = {
-            "bg_nav": "linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(30, 41, 59, 0.4))",
-            "bd_nav": "1px solid rgba(56, 189, 248, 0.28)",
-            "title_nav": "#38bdf8",
-            "btn_bg": "rgba(255,255,255,0.08)",
-            "btn_bd": "1px solid rgba(255,255,255,0.2)",
-            "btn_color": "#e2e8f0",
-            "stat_bg": "rgba(255, 255, 255, 0.03)",
-            "stat_bd": "1px solid rgba(255, 255, 255, 0.08)",
-            "stat_lbl": "#94a3b8",
-            "stat_fit": "#38bdf8",
-            "stat_dur": "#818cf8",
-            "stat_la": "#38bdf8",
-            "stat_unbound": "#34d399",
-            "th_normal": "#94a3b8",
-            "th_weekend": "#f87171",
-            "th_bd": "1px solid rgba(255,255,255,0.1)",
-            "cell_bg_normal": "rgba(255, 255, 255, 0.04)",
-            "cell_bd_normal": "1px solid rgba(255, 255, 255, 0.09)",
-            "cell_num_normal": "#cbd5e1",
-            "cell_bg_today": "rgba(251, 191, 36, 0.12)",
-            "cell_bd_today": "1.5px solid #fbbf24",
-            "cell_num_today": "#fbbf24",
-            "cell_bg_sel": "rgba(56, 189, 248, 0.2)",
-            "cell_bd_sel": "2px solid #38bdf8",
-            "cell_sh_sel": "box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);",
-            "cell_num_sel": "#ffffff",
-            "badge_fit_bg": "rgba(52, 211, 153, 0.2)",
-            "badge_fit_col": "#34d399",
-            "badge_la_bg": "rgba(56, 189, 248, 0.25)",
-            "badge_la_col": "#38bdf8",
-            "dot_empty": "rgba(255,255,255,0.12)",
-            "legend_col": "#94a3b8",
-            "legend_today_bg": "transparent",
-            "legend_today_bd": "#fbbf24",
-            "legend_sel_bg": "rgba(56, 189, 248, 0.3)",
-            "legend_sel_bd": "#38bdf8",
-            "card_bg": "rgba(255, 255, 255, 0.04)",
-            "card_bd": "1px solid rgba(255, 255, 255, 0.12)",
-            "card_sh": "",
-            "card_title": "#f8fafc",
-            "card_time": "#38bdf8",
-            "card_meta": "#94a3b8",
-            "card_meta_bold": "#e2e8f0",
-            "card_bound_la": "#38bdf8",
-            "card_unbound_la": "#34d399"
-        }
+    # 3. 雙模式配色設定 (依 MyLACTATE® DESIGN.md 對齊暖霧陶瓷淺色 / 深海軍藍夜間模式)
+    pal = ml_theme.get_calendar_palette(theme)
 
     # 4. 生成原生 HTML Table 月曆 (手機嚴格 7 欄不折疊)
     cal_matrix = calendar.monthcalendar(v_year, v_month)
@@ -1120,22 +1022,22 @@ def render_activity_calendar(uid: str, token: str, theme: str = "dark", mode: st
 
     # (B) 當月運動摘要統計列 (4 格等寬 Table，永不換行)
     html_parts.append(f'''
-    <table style="width:100%; table-layout:fixed; border-collapse:separate; border-spacing:4px; margin-bottom:8px;">
+    <table style="width:100%; table-layout:fixed; border-collapse:separate; border-spacing:4px; margin-bottom:8px; font-family:'Geist','Noto Sans TC',sans-serif; font-variant-numeric:tabular-nums;">
       <tr>
         <td style="width:25%; background:{pal['stat_bg']}; border:{pal['stat_bd']}; border-radius:8px; text-align:center; padding:6px 2px; vertical-align:middle;">
-          <div style="font-size:14px; font-weight:800; color:{pal['stat_fit']}; line-height:1.1;">{len(month_acts)}</div>
+          <div style="font-size:14px; font-weight:800; color:{pal['stat_fit']}; line-height:1.1; font-family:'Geist Mono','Noto Sans TC',monospace;">{len(month_acts)}</div>
           <div style="font-size:10px; color:{pal['stat_lbl']}; margin-top:2px; white-space:nowrap;">🏃 FIT運動</div>
         </td>
         <td style="width:25%; background:{pal['stat_bg']}; border:{pal['stat_bd']}; border-radius:8px; text-align:center; padding:6px 2px; vertical-align:middle;">
-          <div style="font-size:14px; font-weight:800; color:{pal['stat_dur']}; line-height:1.1;">{dur_h}h{dur_m}m</div>
+          <div style="font-size:14px; font-weight:800; color:{pal['stat_dur']}; line-height:1.1; font-family:'Geist Mono','Noto Sans TC',monospace;">{dur_h}h{dur_m}m</div>
           <div style="font-size:10px; color:{pal['stat_lbl']}; margin-top:2px; white-space:nowrap;">⏱️ 總時長</div>
         </td>
         <td style="width:25%; background:{pal['stat_bg']}; border:{pal['stat_bd']}; border-radius:8px; text-align:center; padding:6px 2px; vertical-align:middle;">
-          <div style="font-size:14px; font-weight:800; color:{pal['stat_la']}; line-height:1.1;">{len(month_acts_with_la)}</div>
+          <div style="font-size:14px; font-weight:800; color:{pal['stat_la']}; line-height:1.1; font-family:'Geist Mono','Noto Sans TC',monospace;">{len(month_acts_with_la)}</div>
           <div style="font-size:10px; color:{pal['stat_lbl']}; margin-top:2px; white-space:nowrap;">💧 已測乳酸</div>
         </td>
         <td style="width:25%; background:{pal['stat_bg']}; border:{pal['stat_bd']}; border-radius:8px; text-align:center; padding:6px 2px; vertical-align:middle;">
-          <div style="font-size:14px; font-weight:800; color:{pal['stat_unbound']}; line-height:1.1;">{unbound_count}</div>
+          <div style="font-size:14px; font-weight:800; color:{pal['stat_unbound']}; line-height:1.1; font-family:'Geist Mono','Noto Sans TC',monospace;">{unbound_count}</div>
           <div style="font-size:10px; color:{pal['stat_lbl']}; margin-top:2px; white-space:nowrap;">⚡ 待標乳酸</div>
         </td>
       </tr>
@@ -1144,8 +1046,8 @@ def render_activity_calendar(uid: str, token: str, theme: str = "dark", mode: st
 
     # (C) 圖例列
     html_parts.append(f'''
-    <div style="display:flex; justify-content:center; gap:8px; font-size:11px; color:{pal['legend_col']}; margin-bottom:6px; flex-wrap:wrap;">
-      <span style="display:inline-flex; align-items:center; gap:3px;"><span style="background-color:#16a34a; width:6px; height:6px; border-radius:50%; display:inline-block;"></span> FIT運動</span>
+    <div style="display:flex; justify-content:center; gap:8px; font-size:11px; color:{pal['legend_col']}; margin-bottom:6px; flex-wrap:wrap; font-family:'Geist','Noto Sans TC',sans-serif;">
+      <span style="display:inline-flex; align-items:center; gap:3px;"><span style="background-color:{pal['stat_fit']}; width:6px; height:6px; border-radius:50%; display:inline-block;"></span> FIT運動</span>
       <span style="display:inline-flex; align-items:center; gap:3px;"><span style="background-color:{pal['stat_la']}; width:6px; height:6px; border-radius:50%; display:inline-block;"></span> 💧 乳酸數據</span>
       <span style="display:inline-flex; align-items:center; gap:3px;"><span style="border:1px solid {pal['legend_today_bd']}; background:{pal['legend_today_bg']}; border-radius:2px; width:7px; height:7px; display:inline-block;"></span> 今日</span>
       <span style="display:inline-flex; align-items:center; gap:3px;"><span style="border:1.5px solid {pal['legend_sel_bd']}; background:{pal['legend_sel_bg']}; border-radius:2px; width:7px; height:7px; display:inline-block;"></span> 選中</span>
@@ -1153,7 +1055,7 @@ def render_activity_calendar(uid: str, token: str, theme: str = "dark", mode: st
     ''')
 
     # (D) 月曆主表格 (HTML Table，瀏覽器原生 7 欄約束，手機絕對不變直條)
-    html_parts.append('<table style="width:100%; table-layout:fixed; border-collapse:separate; border-spacing:3px; margin:0 auto 10px auto; box-sizing:border-box;">')
+    html_parts.append('<table style="width:100%; table-layout:fixed; border-collapse:separate; border-spacing:3px; margin:0 auto 10px auto; box-sizing:border-box; font-family:\'Geist\',\'Noto Sans TC\',sans-serif; font-variant-numeric:tabular-nums;">')
     
     # 星期標題 (Th)
     html_parts.append('<thead><tr>')
