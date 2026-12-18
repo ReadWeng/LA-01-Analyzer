@@ -15,6 +15,8 @@ import os
 import re
 import glob
 import json
+import time as _time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, date
 import numpy as np
 import pandas as pd
@@ -302,13 +304,14 @@ def get_firebase_api_key() -> str:
     return os.environ.get("FIREBASE_API_KEY", "").strip()
 
 
-def _fetch_all_firestore_documents(base_url, headers, timeout=12, refresh_token=None):
-    """抓取 Firestore Collection 下的所有 documents，自動處理分頁 (pageSize=300 與 nextPageToken) 以及 401 Token 自動刷新"""
+def _fetch_all_firestore_documents_with_status(base_url, headers, timeout=12, refresh_token=None):
+    """抓取 Firestore Collection 下的所有 documents，自動處理分頁 (pageSize=300 與 nextPageToken)、401 Token 自動刷新並回傳最後 HTTP 狀態碼"""
     docs = []
     page_token = None
     url_sep = "&" if "?" in base_url else "?"
     active_headers = dict(headers)
     new_token = None
+    last_status_code = 200
 
     while True:
         cur_url = f"{base_url}{url_sep}pageSize=300"
@@ -316,6 +319,7 @@ def _fetch_all_firestore_documents(base_url, headers, timeout=12, refresh_token=
             cur_url += f"&pageToken={page_token}"
         try:
             r = requests.get(cur_url, headers=active_headers, timeout=timeout)
+            last_status_code = r.status_code
             if r.status_code in [401, 403] and refresh_token and not new_token:
                 api_key_local = get_firebase_api_key()
                 if api_key_local:
@@ -324,10 +328,11 @@ def _fetch_all_firestore_documents(base_url, headers, timeout=12, refresh_token=
                         data={"grant_type": "refresh_token", "refresh_token": refresh_token},
                         timeout=8
                     )
-                if r_ref.status_code == 200:
-                    new_token = r_ref.json().get("id_token")
-                    active_headers["Authorization"] = f"Bearer {new_token}"
-                    continue
+                    if r_ref.status_code == 200:
+                        new_token = r_ref.json().get("id_token")
+                        if new_token:
+                            active_headers["Authorization"] = f"Bearer {new_token}"
+                            continue
             if r.status_code == 200:
                 data = r.json()
                 docs.extend(data.get("documents") or [])
@@ -337,7 +342,16 @@ def _fetch_all_firestore_documents(base_url, headers, timeout=12, refresh_token=
             else:
                 break
         except Exception:
+            last_status_code = 0
             break
+    return docs, new_token, last_status_code
+
+
+def _fetch_all_firestore_documents(base_url, headers, timeout=12, refresh_token=None):
+    """抓取 Firestore Collection 下的所有 documents，自動處理分頁 (pageSize=300 與 nextPageToken) 以及 401 Token 自動刷新"""
+    docs, new_token, _ = _fetch_all_firestore_documents_with_status(
+        base_url, headers, timeout=timeout, refresh_token=refresh_token
+    )
     return docs, new_token
 
 
@@ -353,40 +367,77 @@ def get_user_training_date_bounds(uid, token, refresh_token=None):
         max_d = today
         return min_d, max_d, today - timedelta(days=7), today
 
-    headers = {"Authorization": f"Bearer {token}"}
-    fit_url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/fit_records"
-    la_url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/lactate_records"
-
     all_dates = set()
-    fit_docs, _ = _fetch_all_firestore_documents(fit_url, headers, timeout=8, refresh_token=refresh_token)
-    for d in fit_docs:
-        st_val = d.get("fields", {}).get("start_time", {}).get("timestampValue")
-        if st_val:
-            try:
-                clean_ts = st_val.replace("Z", "+00:00")
-                dt = datetime.fromisoformat(clean_ts)
-                if dt.tzinfo is not None:
-                    dt = dt.astimezone()
-                d_fit = dt.date()
-                if d_fit <= today:
-                    all_dates.add(d_fit)
-            except Exception:
-                pass
 
-    la_docs, _ = _fetch_all_firestore_documents(la_url, headers, timeout=8, refresh_token=refresh_token)
-    for d in la_docs:
-        f = d.get("fields", {})
-        y = int(f.get("year", {}).get("integerValue", 0))
-        m = int(f.get("month", {}).get("integerValue", 0))
-        day = int(f.get("day", {}).get("integerValue", 0))
-        if y > 0 and m > 0 and day > 0:
-            fy = y + 2000 if y < 100 else y
-            try:
-                d_obj = date(fy, m, day)
-                if d_obj <= today:
-                    all_dates.add(d_obj)
-            except Exception:
-                pass
+    # ⚡ 優先重用月曆伺服器快取，命中時 0 次 Firestore 讀取、0 流量
+    try:
+        import activity_calendar as _ac
+        ram_entry = _ac._get_calendar_ram_cache().get(uid)
+        if ram_entry and isinstance(ram_entry, tuple) and len(ram_entry) == 3:
+            cached_ts, cached_acts, cached_las = ram_entry
+            if _time.time() - cached_ts < 600:
+                for d_map in (cached_acts, cached_las):
+                    if isinstance(d_map, dict):
+                        for d_str in d_map.keys():
+                            try:
+                                d_obj = date.fromisoformat(str(d_str)[:10])
+                                if d_obj <= today:
+                                    all_dates.add(d_obj)
+                            except Exception:
+                                pass
+    except Exception:
+        pass
+
+    if not all_dates:
+        headers = {"Authorization": f"Bearer {token}"}
+        # ⚡ 極致瘦身遮罩：只抓日期所需欄位，徹底排除龐大 time_series 陣列
+        fit_url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/fit_records?mask.fieldPaths=start_time"
+        la_url = (
+            f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/lactate_records"
+            "?mask.fieldPaths=year&mask.fieldPaths=month&mask.fieldPaths=day"
+        )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fut_fit = pool.submit(_fetch_all_firestore_documents_with_status, fit_url, dict(headers), 8, refresh_token)
+            fut_la = pool.submit(_fetch_all_firestore_documents_with_status, la_url, dict(headers), 8, refresh_token)
+            fit_docs, new_tok_fit, fit_st = fut_fit.result()
+            la_docs, new_tok_la, la_st = fut_la.result()
+
+        refreshed = new_tok_fit or new_tok_la
+        if refreshed:
+            retry_headers = {"Authorization": f"Bearer {refreshed}"}
+            if not fit_docs and fit_st in [401, 403]:
+                fit_docs, _, _ = _fetch_all_firestore_documents_with_status(fit_url, retry_headers, timeout=8, refresh_token=None)
+            if not la_docs and la_st in [401, 403]:
+                la_docs, _, _ = _fetch_all_firestore_documents_with_status(la_url, retry_headers, timeout=8, refresh_token=None)
+
+        for d in fit_docs:
+            st_val = d.get("fields", {}).get("start_time", {}).get("timestampValue")
+            if st_val:
+                try:
+                    clean_ts = st_val.replace("Z", "+00:00")
+                    dt = datetime.fromisoformat(clean_ts)
+                    if dt.tzinfo is not None:
+                        dt = dt.astimezone()
+                    d_fit = dt.date()
+                    if d_fit <= today:
+                        all_dates.add(d_fit)
+                except Exception:
+                    pass
+
+        for d in la_docs:
+            f = d.get("fields", {})
+            y = int(f.get("year", {}).get("integerValue", 0))
+            m = int(f.get("month", {}).get("integerValue", 0))
+            day = int(f.get("day", {}).get("integerValue", 0))
+            if y > 0 and m > 0 and day > 0:
+                fy = y + 2000 if y < 100 else y
+                try:
+                    d_obj = date(fy, m, day)
+                    if d_obj <= today:
+                        all_dates.add(d_obj)
+                except Exception:
+                    pass
 
     if all_dates:
         sorted_all = sorted(all_dates)
@@ -428,14 +479,52 @@ def fetch_firestore_dataset_with_status(
     active_token = token
     headers = {"Authorization": f"Bearer {active_token}"}
     
-    # 1. 抓取 fit_records
-    fit_url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/fit_records"
+    # ⚡ 流量瘦身遮罩：只抓摘要與指標欄位，明確排除龐大的 time_series 陣列（減少 ~95% Firestore 出站流量）
+    fit_mask = (
+        "mask.fieldPaths=file_name&mask.fieldPaths=start_time"
+        "&mask.fieldPaths=avg_power&mask.fieldPaths=max_power"
+        "&mask.fieldPaths=avg_hr&mask.fieldPaths=max_hr"
+        "&mask.fieldPaths=sport&mask.fieldPaths=sub_sport"
+        "&mask.fieldPaths=duration_minutes&mask.fieldPaths=source"
+        "&mask.fieldPaths=activity_name&mask.fieldPaths=icu_training_load"
+        "&mask.fieldPaths=has_lactate&mask.fieldPaths=has_gps"
+        "&mask.fieldPaths=total_distance_m&mask.fieldPaths=min_altitude&mask.fieldPaths=max_altitude"
+    )
+    la_mask = (
+        "mask.fieldPaths=fit_doc_id&mask.fieldPaths=year&mask.fieldPaths=month"
+        "&mask.fieldPaths=day&mask.fieldPaths=hour&mask.fieldPaths=minute&mask.fieldPaths=final_la_mmol"
+    )
+    fit_url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/fit_records?{fit_mask}"
+    la_url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/lactate_records?{la_mask}"
+
     fit_sessions = []
+    la_docs = []
     try:
-        fit_docs, new_token_fit = _fetch_all_firestore_documents(fit_url, headers, timeout=12, refresh_token=refresh_token)
-        if new_token_fit:
-            active_token = new_token_fit
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            fut_fit = pool.submit(_fetch_all_firestore_documents_with_status, fit_url, dict(headers), 12, refresh_token)
+            fut_la = pool.submit(_fetch_all_firestore_documents_with_status, la_url, dict(headers), 12, refresh_token)
+            fit_docs, new_token_fit, fit_status = fut_fit.result()
+            la_docs, new_token_la, la_status = fut_la.result()
+
+        refreshed_tok = new_token_fit or new_token_la
+        if refreshed_tok:
+            active_token = refreshed_tok
             headers = {"Authorization": f"Bearer {active_token}"}
+            if not fit_docs and fit_status in [401, 403]:
+                fit_docs, _, fit_status = _fetch_all_firestore_documents_with_status(fit_url, headers, timeout=12, refresh_token=None)
+            if not la_docs and la_status in [401, 403]:
+                la_docs, _, la_status = _fetch_all_firestore_documents_with_status(la_url, headers, timeout=12, refresh_token=None)
+
+        if not fit_docs:
+            if fit_status in [401, 403]:
+                return [], active_token, f"Firebase 認證 Token 已過期或權限不足 (HTTP {fit_status})，請重新登入"
+            if fit_status != 200:
+                return [], active_token, f"讀取 fit_records 失敗 (HTTP {fit_status})"
+
+        on_demand_ts_fetches = 0
+        # 計算查詢日期區間，僅對極少數缺少 avg_power/duration_min 的最近活動按需補查 time_series
+        sd_date = start_date.date() if isinstance(start_date, datetime) else start_date
+        ed_date = end_date.date() if isinstance(end_date, datetime) else end_date
 
         if fit_docs:
             for doc in fit_docs:
@@ -468,8 +557,44 @@ def fetch_firestore_dataset_with_status(
                 max_pwr = _get_fs_val(f.get("max_power", {}), 0.0)
                 avg_hr = _get_fs_val(f.get("avg_hr", {}), 0.0)
                 max_hr = _get_fs_val(f.get("max_hr", {}), 0.0)
+                fs_dur_val = _get_fs_val(f.get("duration_minutes", {}), 0.0)
 
                 ts_values = f.get("time_series", {}).get("arrayValue", {}).get("values", [])
+
+                # 若摘要欄位已有 avg_power 與 duration，不需抓取 time_series；僅於確實缺失且位於查詢範圍/近期內按需補查（最多 5 筆）
+                if not ts_values and (avg_pwr <= 0 or fs_dur_val <= 0) and doc_name:
+                    in_window = True
+                    if start_dt is not None:
+                        d_cur = start_dt.date()
+                        if sd_date and d_cur < sd_date:
+                            in_window = False
+                        if ed_date and d_cur > ed_date:
+                            in_window = False
+                    if in_window:
+                        try:
+                            import activity_calendar as _ac
+                            ts_cache = _ac._get_timeseries_ram_cache()
+                            cached_fields = ts_cache.get((uid, doc_id))
+                            if cached_fields:
+                                ts_values = cached_fields.get("time_series", {}).get("arrayValue", {}).get("values", [])
+                        except Exception:
+                            pass
+                        if not ts_values and on_demand_ts_fetches < 5:
+                            on_demand_ts_fetches += 1
+                            try:
+                                ts_url = f"https://firestore.googleapis.com/v1/{doc_name}?mask.fieldPaths=time_series"
+                                r_ts = requests.get(ts_url, headers=headers, timeout=6)
+                                if r_ts.status_code == 200:
+                                    ts_fields = r_ts.json().get("fields", {})
+                                    ts_values = ts_fields.get("time_series", {}).get("arrayValue", {}).get("values", [])
+                                    if ts_fields:
+                                        try:
+                                            import activity_calendar as _ac
+                                            _ac._get_timeseries_ram_cache()[(uid, doc_id)] = ts_fields
+                                        except Exception:
+                                            pass
+                            except Exception:
+                                pass
 
                 # 核心計算：若 avg_power 為空或 0，自動從 30 秒平均功率數列 (time_series) 計算出整場總平均功率
                 if ts_values:
@@ -482,7 +607,7 @@ def fetch_firestore_dataset_with_status(
                             p = _get_fs_val(pf.get("power", {}), 0.0)
                         if p > 0:
                             pwrs_30s.append(p)
-                        h = _get_fs_val(fields.get("heart_rate", {}), 0.0) if 'fields' in locals() else _get_fs_val(pf.get("heart_rate", {}), 0.0)
+                        h = _get_fs_val(pf.get("heart_rate", {}), 0.0)
                         if h > 0:
                             hrs_30s.append(h)
                     if pwrs_30s:
@@ -524,13 +649,13 @@ def fetch_firestore_dataset_with_status(
                             avg_hr=avg_hr,
                             default_sport=raw_sport
                         )
-                    duration_min = _get_fs_val(f.get("duration_minutes", {}), 0.0)
+                    duration_min = fs_dur_val
                     if duration_min <= 0 and ts_values:
                         last_pt = ts_values[-1].get("mapValue", {}).get("fields", {})
                         duration_min = _get_fs_val(last_pt.get("elapsed_minutes", {}), 0.0)
 
                 # 若 Firestore 雲端文檔被污染為 cycling 或時長大於 40 分鐘，立即在雲端回寫清理
-                fs_dur = _get_fs_val(f.get("duration_minutes", {}), 0.0)
+                fs_dur = fs_dur_val
                 if raw_sport == 'cycling' or raw_sub == 'indoor_cycling' or (duration_min > 0 and abs(duration_min - fs_dur) > 2.0):
                     doc_endpoint = f"https://firestore.googleapis.com/v1/{doc_name}"
                     _clean_firestore_doc_in_background(doc_endpoint, headers, sport, sub_sport, duration_min)
@@ -633,20 +758,11 @@ def fetch_firestore_dataset_with_status(
                                 print(f"Error patching power for act: {err}")
                 except Exception as e:
                     print(f"Auto-patching intervals power failed: {e}")
-        else:
-            if r_fit.status_code in [401, 403]:
-                return [], active_token, f"Firebase 認證 Token 已過期或權限不足 (HTTP {r_fit.status_code})，請重新登入"
-            return [], active_token, f"讀取 fit_records 失敗 (HTTP {r_fit.status_code})"
     except Exception as e:
         return [], active_token, f"連線至 fit_records 失敗: {e}"
 
-    # 2. 抓取 lactate_records (支援分頁讀取全部)
-    la_url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/lactate_records"
+    # 2. 解析 lactate_records (已於上方平行抓取完畢)
     all_lactate = []
-    la_docs, new_token_la = _fetch_all_firestore_documents(la_url, headers, timeout=12, refresh_token=refresh_token)
-    if new_token_la:
-        active_token = new_token_la
-        headers = {"Authorization": f"Bearer {active_token}"}
 
     for doc in la_docs:
         f = doc.get("fields", {})

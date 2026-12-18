@@ -9,16 +9,17 @@ import hashlib
 import threading
 from datetime import datetime, date, timedelta
 import mylactate_theme as ml_theme
+from ram_cache import BoundedTTLCache, BoundedTTLSet
 
 @st.cache_resource
 def _get_server_ram_store() -> dict:
-    """跨瀏覽器重新整理 (F5 / 重新開啟分頁) 的伺服器端常駐記憶體快取"""
+    """跨瀏覽器重新整理 (F5 / 重新開啟分頁) 的伺服器端有上限 LRU+TTL 記憶體快取（防 500+ 用戶 OOM）"""
     return {
-        "oidc_auth": {},       # {token_hash: (ts, auth_dict)}
-        "profile_synced": set(), # {uid}
-        "coach_roster": {},    # {admin_uid: (ts, athletes_list, debug_msg)}
-        "icu_creds": {},       # {uid: (ts, creds_dict)}
-        "icu_sync_ts": {},     # {uid: last_sync_timestamp}
+        "oidc_auth": BoundedTTLCache(maxsize=250, ttl=2400),     # {token_key: (ts, auth_dict)}
+        "profile_synced": BoundedTTLSet(maxsize=500, ttl=86400), # {uid} 每日最多同步 1 次
+        "coach_roster": BoundedTTLCache(maxsize=50, ttl=600),    # {admin_uid: (ts, athletes_list, debug_msg)}
+        "icu_creds": BoundedTTLCache(maxsize=250, ttl=1800),     # {uid: (ts, creds_dict)}
+        "icu_sync_ts": BoundedTTLCache(maxsize=500, ttl=3600),   # {uid: last_sync_timestamp}
     }
 
 def get_firebase_api_key() -> str:
@@ -93,7 +94,7 @@ def is_running_on_cloud() -> bool:
         return True
     return False
 
-APP_VERSION = "v1.0.16"
+APP_VERSION = "v1.0.18"
 ADMIN_EMAILS = ["bigporpoise@gmail.com"]
 
 def load_coach_roster(admin_uid, token):
@@ -319,7 +320,8 @@ def logout_firebase():
     if cur_email:
         # 僅清除當前使用者的 OIDC 快取，避免影響伺服器上其他使用者
         for k in list(ram_store["oidc_auth"].keys()):
-            if ram_store["oidc_auth"][k][1].get("email") == cur_email:
+            entry = ram_store["oidc_auth"].get(k)
+            if entry and isinstance(entry, tuple) and len(entry) >= 2 and entry[1].get("email") == cur_email:
                 ram_store["oidc_auth"].pop(k, None)
     for k in keys_to_clear:
         st.session_state.pop(k, None)
@@ -1375,8 +1377,10 @@ def fetch_firebase_lactate_records(start_time=None, duration_minutes=0.0, target
             else:
                 import activity_calendar as _ac
                 ram_entry = _ac._get_calendar_ram_cache().get(eff_uid)
-                if ram_entry:
-                    _, las_by_date = ram_entry["data"]
+                if ram_entry and isinstance(ram_entry, tuple) and len(ram_entry) == 3:
+                    cached_ts, _, cached_las = ram_entry
+                    if time.time() - cached_ts < 600:
+                        las_by_date = cached_las
             if las_by_date is not None:
                 cached_records = []
                 for d_las in las_by_date.values():

@@ -15,20 +15,21 @@ import html
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, date
 import mylactate_theme as ml_theme
+from ram_cache import BoundedTTLCache
 
 @st.cache_resource
 def _get_http_session() -> requests.Session:
     return requests.Session()
 
 @st.cache_resource
-def _get_calendar_ram_cache() -> dict:
-    """跨瀏覽器重整 (F5 / 重新開啟) 的伺服器端記憶體快取，格式: {uid: (timestamp, activities_by_date, lactates_by_date)}"""
-    return {}
+def _get_calendar_ram_cache() -> BoundedTTLCache:
+    """跨瀏覽器重整 (F5 / 重新開啟) 的伺服器端有上限 LRU+TTL 記憶體快取，格式: {uid: (timestamp, activities_by_date, lactates_by_date)}"""
+    return BoundedTTLCache(maxsize=150, ttl=600)
 
 @st.cache_resource
-def _get_timeseries_ram_cache() -> dict:
-    """單場運動 time_series 陣列快取，格式: {(uid, doc_id): raw_fields_dict}"""
-    return {}
+def _get_timeseries_ram_cache() -> BoundedTTLCache:
+    """單場運動 time_series 陣列有上限 LRU+TTL 快取，格式: {(uid, doc_id): raw_fields_dict}"""
+    return BoundedTTLCache(maxsize=60, ttl=900)
 
 def invalidate_user_calendar_cache(uid: str):
     """當新增、刪除、綁定或同步數據時，同步清除 session_state 與伺服器端記憶體快取"""
@@ -82,8 +83,9 @@ def fetch_user_calendar_data(
     else:
         if cache_key in st.session_state:
             return st.session_state[cache_key]
-        if uid in ram_cache:
-             cached_ts, cached_acts, cached_las = ram_cache[uid]
+        cached_entry = ram_cache.get(uid)
+        if cached_entry is not None:
+             cached_ts, cached_acts, cached_las = cached_entry
              if _time.time() - cached_ts < 600:
                  st.session_state[cache_key] = (cached_acts, cached_las)
                  return cached_acts, cached_las
@@ -342,9 +344,10 @@ def _ensure_fit_time_series(act_item: Dict[str, Any]) -> Dict[str, Any]:
         return raw_fields
     ts_cache = _get_timeseries_ram_cache()
     cache_k = (uid, doc_id)
-    if cache_k in ts_cache:
-        act_item["raw_fields"] = ts_cache[cache_k]
-        return ts_cache[cache_k]
+    cached_ts_fields = ts_cache.get(cache_k)
+    if cached_ts_fields is not None:
+        act_item["raw_fields"] = cached_ts_fields
+        return cached_ts_fields
     url = f"https://firestore.googleapis.com/v1/projects/lactatecloud/databases/(default)/documents/users/{uid}/fit_records/{doc_id}"
     headers = {"Authorization": f"Bearer {token}"}
     try:
